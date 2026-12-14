@@ -4,7 +4,7 @@ Repo Laravel ini memiliki kontrak API, sesi Portal, otorisasi server, model data
 
 ## Mulai dari lingkup tugas
 
-Temukan root dengan `git rev-parse --show-toplevel` dan periksa revisi serta perubahan lokal. Periksa `AGENTS.md` yang berlaku pada path yang disentuh. Pilih route, layanan, migrasi atau tes yang terkait dengan perubahan. Jika sumber lintas repo tidak tersedia, catat rujukan serta bagian yang tertahan dan lanjutkan perubahan lokal yang independen.
+Temukan root dengan `git rev-parse --show-toplevel` dan ikuti [Git Synchronization](https://github.com/Creative-Universe-App/docs/blob/main/GOVERNANCE.md#git-synchronization). Periksa `AGENTS.md` yang berlaku pada path yang disentuh. Pilih route, layanan, migrasi atau tes yang terkait dengan perubahan. Jika sumber lintas repo tidak tersedia, catat rujukan serta bagian yang tertahan dan lanjutkan perubahan lokal yang independen.
 
 | Tugas | Pintu masuk |
 |---|---|
