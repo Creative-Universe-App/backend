@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Services\Design;
+
+use Illuminate\Support\Facades\DB;
+
+final class PortalDesignTimer
+{
+    public function stop(int $session, string $reason, ?int $trigger = null): void
+    {
+        $at = now();
+        DB::table('design_work_sessions')->where('id', $session)->update([
+            'active_designer_id' => null, 'ended_at' => $at, 'end_reason' => $reason, 'trigger_design_id' => $trigger,
+        ]);
+        DB::table('design_work_pauses')->where(['work_session_id' => $session, 'status' => 'pending'])
+            ->update(['status' => 'superseded', 'decided_at' => $at]);
+    }
+
+    public function resume(int $pausedSession, int $newSession): void
+    {
+        DB::table('design_work_pauses')->where(['work_session_id' => $pausedSession, 'status' => 'approved'])
+            ->update(['resume_session_id' => $newSession]);
+    }
+}
