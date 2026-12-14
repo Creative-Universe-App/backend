@@ -2,6 +2,8 @@
 
 Repository Laravel untuk API, sesi Portal, otorisasi server, skema dan feature tests. Gunakan PHP 8.5 dan Composer 2.x. Dependensi aplikasi dan versi yang terpasang mengikuti [composer.json](composer.json) dan [composer.lock](composer.lock).
 
+Mulai dari [instruksi repo](AGENTS.md) untuk menemukan konteks, scope validasi, dan dokumen yang perlu dirawat. [Workflow lintas repo](https://github.com/Creative-Universe-App/docs/blob/main/GOVERNANCE.md)
+
 ## Development lokal
 
 Dari root Git repository, jalankan:
@@ -36,6 +38,13 @@ php artisan test
 | Health dan fondasi sesi | [bootstrap/app.php](bootstrap/app.php) mendaftarkan `/up` dan middleware API stateful. `/sanctum/csrf-cookie` melayani bootstrap cookie CSRF Sanctum. Bukti integrasi login resmi mengikuti gerbang baseline. [Bukti PoC sintetis](https://github.com/Creative-Universe-App/docs/blob/main/feasibility/FRONTEND_BACKEND_INTEGRATION.md#bukti-poc-terisolasi) |
 
 Gunakan [Knowledge Base](https://github.com/Creative-Universe-App/docs) untuk kebutuhan lintas repo, keputusan bisnis, dan status bukti. Perbarui README ini saat registrasi atau profil lokal berubah. Perubahan kontrak perlu rujukan konsumen dan tes pada revisi yang kompatibel.
+
+## Dokumentasi teknis
+
+Perbarui petunjuk lokal dan peta route di README ketika entry point atau profil berubah. Untuk perubahan kontrak atau migrasi, perbarui dokumen topik yang sudah ada. Jika detail yang dibutuhkan pembaca belum punya tempat, tambahkan halaman per domain di `docs/` pada repo ini dan tautkan dari README. Tautkan route, migrasi dan feature test yang membuktikan perilaku.
+
+- **API** · Dokumentasikan metode/path, profil, izin dan perbedaan request/response, status/error atau semantik retry yang memengaruhi konsumen. Nyatakan kompatibilitas dan tautkan revisi pasangan saat tipe atau state UI berubah.
+- **Data** · Dokumentasikan invariant, pengaruh migrasi pada data lama, serta cara upgrade, backfill atau pemulihan yang diperlukan operator. Rujuk keputusan bisnis/data dan batas engine yang relevan.
 
 ## Target cPanel
 
