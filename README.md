@@ -1,25 +1,63 @@
 # Creative Universe Backend
 
-Repository Laravel untuk API, sesi Portal, otorisasi server, skema dan feature tests. Gunakan PHP 8.5 dan Composer 2.x. Dependensi aplikasi dan versi yang terpasang mengikuti [composer.json](composer.json) dan [composer.lock](composer.lock).
+Repository Laravel untuk API, sesi Portal, otorisasi server, skema dan feature tests. Manifest menerima PHP `~8.5.0`. Untuk mengulang baseline development gunakan PHP **8.5.7** dan Composer **2.10.1**. Dependensi aplikasi mengikuti [composer.json](composer.json) dan [composer.lock](composer.lock).
 
 Mulai dari [instruksi repo](AGENTS.md) untuk menemukan konteks, scope validasi, dan dokumen yang perlu dirawat. [Workflow lintas repo](https://github.com/Creative-Universe-App/docs/blob/main/GOVERNANCE.md)
 
 ## Development lokal
 
-Dari root Git repository, jalankan:
+Jalankan dari root Git repo di PowerShell atau shell POSIX. Periksa `php -v`,
+`php --ini`, `php -m` dan `composer --version`. Composer dan Artisan harus
+memakai PHP CLI yang sama. Composer melaporkan PHP yang berjalan, sehingga
+nama folder runtime saja tidak cukup. Pastikan persyaratan lockfile terpenuhi,
+aktifkan `pdo_sqlite` untuk database lokal dan siapkan ekstensi `zip` atau
+program ekstraksi ZIP untuk paket Composer.
+
+```text
+composer validate --strict
+composer check-platform-reqs --lock
+composer install --prefer-dist --no-interaction
+```
+
+Siapkan `.env` dan file SQLite kosong bila belum ada. Pilih blok sesuai shell.
 
 ```powershell
-composer install
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 if (-not (Test-Path database/creative-universe-dev.sqlite)) {
     New-Item -ItemType File database/creative-universe-dev.sqlite | Out-Null
 }
-php artisan key:generate  # hanya saat APP_KEY masih kosong
-php artisan migrate
-php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Periksa `DB_CONNECTION` dan `DB_DATABASE` di konfigurasi lokal sebelum migrasi. Template menggunakan `database/creative-universe-dev.sqlite`. Tes dijalankan dengan SQLite in-memory sesuai [phpunit.xml](phpunit.xml). Broadcast lokal menggunakan koneksi `log`. Konfigurasi Pusher untuk uji Channels berada di konfigurasi privat server.
+```sh
+test -e .env || cp .env.example .env
+test -e database/creative-universe-dev.sqlite || touch database/creative-universe-dev.sqlite
+```
+
+Gunakan proses bersih. Variabel dari shell atau host dapat mendahului `.env`.
+Jalankan `php artisan config:clear`. Periksa konfigurasi efektif secara lokal
+dengan `php artisan config:show database`. Sebelum migrasi, pastikan koneksi
+default adalah `sqlite`, URL SQLite kosong (`DB_URL`), dan path database menunjuk
+file `database/creative-universe-dev.sqlite` di checkout ini. Tahan migrasi bila
+target berbeda. Pastikan `storage/`, `bootstrap/cache/`, direktori database dan
+file SQLite bisa ditulis. Buat `APP_KEY` lokal dengan `php artisan key:generate`
+hanya saat key belum ada di `.env` maupun di environment proses. Simpan key
+yang sama saat memulihkan database atau sesi yang masih diperlukan.
+
+```text
+php artisan migrate --no-interaction
+php artisan migrate:status
+php artisan serve --no-reload --host=127.0.0.1 --port=8000
+```
+
+Cek `http://127.0.0.1:8000/up` (200) dan `/sanctum/csrf-cookie` (204). Profil
+[.env.example](.env.example) memakai sesi SQLite serta broadcast dan mail ke log.
+Endpoint Portal development tertutup pada profil default. Jalur minimum ini
+berjalan dengan PHP dan SQLite lokal tanpa kredensial layanan luar. Konfigurasi
+khusus Pusher dan identitas memakai konfigurasi privat. Simpan `.env`, key dan
+database di luar Git dan snapshot environment bersama.
+
+**Validasi dan pemulihan.** Tes memakai SQLite in-memory dari
+[phpunit.xml](phpunit.xml). Jalankan dari shell tanpa override profil server.
 
 ```sh
 composer validate --strict
@@ -27,6 +65,17 @@ composer check-platform-reqs
 composer audit --locked
 php artisan test
 ```
+
+Jika instalasi gagal, periksa PHP CLI, ekstensi, izin dan akses registry,
+lalu ulangi `composer install` dari lockfile. Jika konfigurasi efektif salah,
+hapus override dari shell lokal, jalankan `php artisan config:clear`, lalu ulangi
+pemeriksaan database. Untuk SQLite rusak, hentikan server dan simpan salinan file
+database serta key secara privat sebelum memulihkan snapshot. Untuk profil sekali
+pakai, buat checkout dan SQLite baru lalu jalankan migrasi lagi. `--no-reload`
+mempertahankan konfigurasi proses PHP saat server dimulai.
+
+[Laravel configuration](https://laravel.com/docs/13.x/configuration) ·
+[Composer install dan platform requirements](https://getcomposer.org/doc/03-cli.md)
 
 ## Pintu masuk API dan tes
 
