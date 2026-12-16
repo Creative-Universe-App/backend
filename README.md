@@ -137,6 +137,8 @@ Gunakan [Knowledge Base](../docs/README.md) untuk kebutuhan lintas repo, keputus
 
 ## Dokumentasi teknis
 
+- [Backend Naming Standard](docs/naming.md) · Acuan penamaan semantik untuk source code, folder, route, dan identifier data.
+
 Perbarui petunjuk lokal dan peta route di README ketika entry point atau profil berubah. Untuk perubahan kontrak atau migrasi, perbarui dokumen topik yang sudah ada. Jika detail yang dibutuhkan pembaca belum punya tempat, tambahkan halaman per domain di `docs/` pada repo ini dan tautkan dari README. Tautkan route, migrasi dan feature test yang membuktikan perilaku.
 
 - **API** · Dokumentasikan metode/path, profil, izin dan perbedaan request/response, status/error atau semantik retry yang memengaruhi konsumen. Nyatakan kompatibilitas dan tautkan revisi pasangan saat tipe atau state UI berubah.
