@@ -45,16 +45,17 @@ app/Http/Controllers/Portal/Retail/RetailOpeningController.php
 app/Http/Controllers/Portal/Retail/RetailStoreController.php
 app/Http/Controllers/Portal/Support/LoginSupportController.php
 app/Http/Controllers/Portal/Support/SupportController.php
+app/Http/Middleware/RequireLocalDevelopmentProfile.php
 app/Services/CreativeSpace/CreativeReportPdf.php
 app/Services/CreativeSpace/ProductionAssessmentEvidence.php
 app/Services/Design/StartDesignWork.php
 app/Services/Development/AdminIdentity.php
 app/Services/Development/DevelopmentProfile.php
-app/Services/Development/PortalAccounts.php
+app/Services/Development/LocalPortalAccounts.php
 app/Services/Fixtures/Forms/FormDefinition.php
 app/Services/Fixtures/PortalPrincipal.php
 app/Services/Notifications/NotificationDestination.php
-app/Services/Portal/PortalDeviceSessions.php
+app/Services/Portal/DeviceSessionRegistry.php
 app/Services/Retail/RetailKvAccess.php
 docs/architecture.md
 docs/naming.md
@@ -105,6 +106,7 @@ tests/Feature/Portal/Account/AccountSchemaTest.php
 tests/Feature/Portal/Account/AccountSettingsTest.php
 tests/Feature/Portal/Account/DepartmentCatalogTest.php
 tests/Feature/Portal/Auth/DevelopmentPortalLoginTest.php
+tests/Feature/Portal/Auth/LocalDevelopmentProfileTest.php
 tests/Feature/Portal/Auth/OnboardingTest.php
 tests/Feature/Portal/Auth/PortalDeviceContentionTest.php
 tests/Feature/Portal/CreativeSpace/CreativeSpaceTest.php

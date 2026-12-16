@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
         $middleware->trimStrings(except: ['new_password']);
-        $middleware->prependToPriorityList(StartSession::class, RequireDevelopmentAdmin::class);
+        $middleware->prependToPriorityList(StartSession::class, RequireLocalDevelopmentProfile::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['new_password']);

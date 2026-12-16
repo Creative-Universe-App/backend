@@ -2,10 +2,10 @@
 
 use App\Http\Controllers\Portal\Forms\FormDraftController;
 use App\Http\Controllers\Portal\Forms\FormResponseController;
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/portal/forms/drafts')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/forms/drafts')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(FormDraftController::class)->group(function () {
         Route::get('', 'index');
         Route::post('', 'store');
@@ -17,7 +17,7 @@ Route::prefix('api/portal/forms/drafts')->middleware(RequireDevelopmentAdmin::cl
     });
 
 Route::prefix('api/portal/forms/{form}/responses')->where(['form' => '[0-9]+'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(FormResponseController::class)->group(function () {
         Route::get('/', 'index');
         Route::get('export', 'export');
@@ -28,7 +28,7 @@ Route::prefix('api/portal/forms/{form}/responses')->where(['form' => '[0-9]+'])
     });
 
 Route::prefix('api/portal/forms/{form}/public')->where(['form' => '[0-9]+'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(FormResponseController::class)->group(function () {
         Route::get('/', 'publicForm');
         Route::post('/', 'publicSubmit')->middleware('throttle:15,1,public-form');

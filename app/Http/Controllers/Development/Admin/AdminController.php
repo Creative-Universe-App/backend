@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Development\Admin;
 
 use App\Models\User;
 use App\Services\Development\AdminIdentity;
-use App\Services\Portal\PortalDeviceSessions;
+use App\Services\Portal\DeviceSessionRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -16,7 +16,7 @@ class AdminController
 {
     private const TOKEN = 'development_admin_device_token';
 
-    public function __construct(private PortalDeviceSessions $devices) {}
+    public function __construct(private DeviceSessionRegistry $devices) {}
 
     public function csrf(): Response
     {

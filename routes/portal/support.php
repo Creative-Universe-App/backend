@@ -2,11 +2,11 @@
 
 use App\Http\Controllers\Portal\Support\LoginSupportController;
 use App\Http\Controllers\Portal\Support\SupportController;
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/portal/support')->name('portal.support.')
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(LoginSupportController::class)->group(function () {
         Route::post('login-tickets', 'store')->middleware('throttle:10,1,portal-login-support');
         Route::get('login-queue', 'queue')->name('login-queue');
@@ -15,7 +15,7 @@ Route::prefix('api/portal/support')->name('portal.support.')
             ->whereIn('action', ['assign', 'reopen', 'status', 'follow-up', 'request-handoff']);
     });
 
-Route::prefix('api/portal/support/tickets')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/support/tickets')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(SupportController::class)->group(function () {
         Route::post('/', 'store');
         Route::get('/', 'index');
@@ -30,4 +30,4 @@ Route::prefix('api/portal/support/tickets')->middleware(RequireDevelopmentAdmin:
     });
 
 Route::get('api/portal/support/guides', [SupportController::class, 'guides'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal');
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal');

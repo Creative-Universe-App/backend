@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Fixtures\Auth;
 
 use App\Models\User;
-use App\Services\Portal\PortalDeviceSessions;
+use App\Services\Portal\DeviceSessionRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Hash;
 
 class LocalPortalSessionController
 {
-    public function __construct(private PortalDeviceSessions $devices) {}
+    public function __construct(private DeviceSessionRegistry $devices) {}
 
     public function login(Request $request): JsonResponse
     {

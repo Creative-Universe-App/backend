@@ -3,10 +3,10 @@
 use App\Http\Controllers\Portal\ODCS\Production\ProductionAgendaController;
 use App\Http\Controllers\Portal\ODCS\Production\ProductionIntakeController;
 use App\Http\Controllers\Portal\ODCS\Production\ProductionOutputController;
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/portal/odcs/production/agendas')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/odcs/production/agendas')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(ProductionAgendaController::class)->group(function () {
         Route::post('/', 'store');
         Route::get('{agenda}', 'show')->whereNumber('agenda');
@@ -17,7 +17,7 @@ Route::prefix('api/portal/odcs/production/agendas')->middleware(RequireDevelopme
 require __DIR__.'/video.php';
 
 Route::prefix('api/portal/odcs/production/requests/{production}/outputs')->where(['production' => '[0-9]+', 'output' => '[0-9]+'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(ProductionOutputController::class)->group(function () {
         Route::get('/', 'index');
         Route::post('/', 'store');
@@ -29,7 +29,7 @@ Route::prefix('api/portal/odcs/production/requests/{production}/outputs')->where
 
 require __DIR__.'/photo.php';
 
-Route::prefix('api/portal/odcs/production/requests')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/odcs/production/requests')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(ProductionIntakeController::class)->group(function () {
         Route::get('', 'index');
         Route::post('', 'store');

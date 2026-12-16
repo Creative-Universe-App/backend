@@ -2,7 +2,7 @@
 
 use App\Services\Development\AdminIdentity;
 use App\Services\Development\DevelopmentProfile;
-use App\Services\Development\PortalAccounts;
+use App\Services\Development\LocalPortalAccounts;
 use App\Services\Notifications\PortalNotificationDelivery;
 use App\Services\Portal\PortalDatabaseHealth;
 use Illuminate\Foundation\Inspiring;
@@ -50,8 +50,8 @@ Artisan::command('dev:provision-admin {username}', function (AdminIdentity $iden
     return 0;
 })->purpose('Provision an Admin account in an opted-in local development profile');
 
-Artisan::command('dev:provision-portal-accounts', function (PortalAccounts $accounts) {
-    if (! PortalAccounts::provisioningEnabled()) {
+Artisan::command('dev:provision-portal-accounts', function (LocalPortalAccounts $accounts) {
+    if (! LocalPortalAccounts::provisioningEnabled()) {
         $this->error('Local Portal provisioning is disabled.');
 
         return 1;

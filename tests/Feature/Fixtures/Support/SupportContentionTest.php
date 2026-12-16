@@ -4,7 +4,7 @@ namespace Tests\Feature\Fixtures\Support;
 
 use App\Http\Controllers\Fixtures\Support\SupportController;
 use App\Models\User;
-use App\Services\Portal\PortalDeviceSessions;
+use App\Services\Portal\DeviceSessionRegistry;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -44,7 +44,7 @@ class SupportContentionTest extends TestCase
             foreach (['alpha', 'beta'] as $token) {
                 $id = $a->table('users')->insertGetId(['name' => 'Synthetic '.$token]);
                 $a->table('user_roles')->insert(['user_id' => $id, 'role' => 'admin', 'access_enabled' => true]);
-                $this->assertNotNull(app(PortalDeviceSessions::class)->reserve($id, $token, 'fixture', null));
+                $this->assertNotNull(app(DeviceSessionRegistry::class)->reserve($id, $token, 'fixture', null));
                 $actors[$token] = User::findOrFail($id);
             }
             $claim = function (string $token) use ($actors, $ticket) {

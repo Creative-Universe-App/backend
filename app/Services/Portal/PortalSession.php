@@ -3,7 +3,7 @@
 namespace App\Services\Portal;
 
 use App\Models\User;
-use App\Services\Development\PortalAccounts;
+use App\Services\Development\LocalPortalAccounts;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -21,7 +21,7 @@ final class PortalSession
 
     private const LIMITED = 'development_portal_limited';
 
-    public function __construct(private PortalDeviceSessions $devices, private PortalAccountAccess $access, private PortalAccounts $developmentAccounts) {}
+    public function __construct(private DeviceSessionRegistry $devices, private PortalAccountAccess $access, private LocalPortalAccounts $developmentAccounts) {}
 
     public function open(Request $request, User $user, string $token, string $provider, string $state): void
     {
@@ -64,7 +64,7 @@ final class PortalSession
 
         if ($provider === 'local') {
             $state = 'completed';
-            $role = $this->developmentAccounts->isFixture($user->id)
+            $role = $this->developmentAccounts->isProvisionedPortalAccount($user->id)
                 ? $this->developmentAccounts->role($user->id)
                 : ($this->devices->role($user->id) === 'admin' ? 'admin' : null);
             $allowed = $role !== null && $this->access->restriction($user->id) === null;

@@ -3,7 +3,7 @@
 namespace App\Services\Development;
 
 use App\Models\User;
-use App\Services\Portal\PortalDeviceSessions;
+use App\Services\Portal\DeviceSessionRegistry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -13,7 +13,7 @@ class AdminIdentity
 {
     public const USERNAME_PATTERN = '/\A[a-z][a-z0-9-]{2,39}\z/';
 
-    public function __construct(private PortalDeviceSessions $devices) {}
+    public function __construct(private DeviceSessionRegistry $devices) {}
 
     public function find(string $username): ?object
     {

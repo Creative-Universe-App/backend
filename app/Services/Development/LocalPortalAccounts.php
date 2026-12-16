@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
-final class PortalAccounts
+final class LocalPortalAccounts
 {
     private const ROLES = [
         'root' => 'admin',
@@ -46,7 +46,7 @@ final class PortalAccounts
         ])->value('role');
     }
 
-    public function isFixture(int $user): bool
+    public function isProvisionedPortalAccount(int $user): bool
     {
         return DB::table('auth_identities')->where('user_id', $user)
             ->where('provider', 'local')->where('provider_subject', 'like', 'dev-portal:%')->exists();

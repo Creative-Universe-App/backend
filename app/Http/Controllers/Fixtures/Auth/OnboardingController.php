@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Fixtures\Auth;
 
-use App\Services\Portal\PortalDeviceSessions;
+use App\Services\Portal\DeviceSessionRegistry;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -14,7 +14,7 @@ final class OnboardingController
 {
     private const CREATIVE_ROLES = ['creative_designer', 'creative_video', 'content_creator', 'creative_video_analyst'];
 
-    public function __construct(private PortalDeviceSessions $devices) {}
+    public function __construct(private DeviceSessionRegistry $devices) {}
 
     public function status(Request $request): JsonResponse
     {

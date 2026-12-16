@@ -2,7 +2,7 @@
 
 namespace App\Services\Fixtures;
 
-use App\Services\Portal\PortalDeviceSessions;
+use App\Services\Portal\DeviceSessionRegistry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +11,7 @@ final class PortalPrincipal
 {
     public const DORAN_ROLES = ['member', 'creative_designer', 'creative_video', 'content_creator', 'creative_video_analyst'];
 
-    public function __construct(private PortalDeviceSessions $devices) {}
+    public function __construct(private DeviceSessionRegistry $devices) {}
 
     public function resolve(Request $request): array
     {

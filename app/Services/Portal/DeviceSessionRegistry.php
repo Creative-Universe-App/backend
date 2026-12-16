@@ -3,15 +3,15 @@
 namespace App\Services\Portal;
 
 use App\Models\User;
-use App\Services\Development\PortalAccounts;
+use App\Services\Development\LocalPortalAccounts;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-class PortalDeviceSessions
+class DeviceSessionRegistry
 {
-    public function __construct(private PortalAccountAccess $access, private PortalAccounts $developmentAccounts) {}
+    public function __construct(private PortalAccountAccess $access, private LocalPortalAccounts $developmentAccounts) {}
 
     public function reserve(int $user, string $token, string $label, ?int $replace, ?array $credential = null, bool $portalFixture = false): ?int
     {

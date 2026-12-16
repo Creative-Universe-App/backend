@@ -1,11 +1,11 @@
 <?php
 
 use App\Http\Controllers\Portal\Messages\MessageController;
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/portal/messages')->name('portal.messages.')
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(MessageController::class)->group(function () {
         Route::get('contacts', 'contacts');
         Route::get('conversations', 'index')->name('index');

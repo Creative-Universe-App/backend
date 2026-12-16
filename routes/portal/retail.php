@@ -3,10 +3,10 @@
 use App\Http\Controllers\Portal\Retail\RetailKvController;
 use App\Http\Controllers\Portal\Retail\RetailOpeningController;
 use App\Http\Controllers\Portal\Retail\RetailStoreController;
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/portal/retail')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/retail')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(RetailStoreController::class)->group(function () {
         Route::put('branding-access/{account}', 'access')->whereNumber('account');
         Route::get('vendors', 'vendors');
@@ -17,7 +17,7 @@ Route::prefix('api/portal/retail')->middleware(RequireDevelopmentAdmin::class.':
         Route::get('stores/{store}/history', 'history')->whereNumber('store');
     });
 
-Route::prefix('api/portal/retail')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/retail')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(RetailOpeningController::class)->group(function () {
         Route::get('timeline', 'timeline');
         Route::get('stores/{store}/openings', 'index')->whereNumber('store');
@@ -26,7 +26,7 @@ Route::prefix('api/portal/retail')->middleware(RequireDevelopmentAdmin::class.':
         Route::get('openings/{opening}/history', 'history')->whereNumber('opening');
     });
 
-Route::prefix('api/portal/retail/tasks')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/retail/tasks')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(RetailKvController::class)->group(function () {
         Route::get('', 'index');
         Route::post('', 'store');
@@ -38,7 +38,7 @@ Route::prefix('api/portal/retail/tasks')->middleware(RequireDevelopmentAdmin::cl
         Route::patch('{task}/deadline', 'deadline')->whereNumber('task');
     });
 
-Route::prefix('api/portal/retail')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/retail')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(RetailKvController::class)->group(function () {
         Route::get('performance', 'performance');
         Route::get('designers', 'designers');

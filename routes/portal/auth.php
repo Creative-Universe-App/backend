@@ -2,11 +2,11 @@
 
 use App\Http\Controllers\Portal\Auth\OnboardingController;
 use App\Http\Controllers\Portal\Auth\SessionController;
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/portal')->name('portal.')
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(SessionController::class)->group(function () {
         Route::get('csrf', 'csrf')->name('csrf');
         Route::post('login', 'login')->middleware('throttle:5,1,portal-auth')->name('login');
@@ -16,7 +16,7 @@ Route::prefix('api/portal')->name('portal.')
     });
 
 Route::prefix('api/portal')->name('portal.')
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(OnboardingController::class)->group(function () {
         Route::get('onboarding', 'status')->name('onboarding');
         Route::post('onboarding', 'submit')->name('onboarding.submit');

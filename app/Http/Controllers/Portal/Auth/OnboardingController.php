@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Portal\Auth;
 
 use App\Services\Development\DevelopmentProfile;
 use App\Services\Notifications\PortalNotificationStore;
+use App\Services\Portal\DeviceSessionRegistry;
 use App\Services\Portal\PortalAccountAccess;
-use App\Services\Portal\PortalDeviceSessions;
 use App\Services\Portal\PortalNameCorrection;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
@@ -20,7 +20,7 @@ final class OnboardingController
 {
     public function __construct(
         private PortalSession $sessions,
-        private PortalDeviceSessions $devices,
+        private DeviceSessionRegistry $devices,
         private PortalAccountAccess $access,
         private PortalNotificationStore $notifications,
         private PortalNameCorrection $names,

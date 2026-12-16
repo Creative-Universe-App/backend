@@ -5,13 +5,13 @@ namespace App\Http\Controllers\Portal\Auth;
 use App\Models\User;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Development\AdminIdentity;
-use App\Services\Development\PortalAccounts;
+use App\Services\Development\LocalPortalAccounts;
 use App\Services\Doran\DoranAccounts;
 use App\Services\Doran\DoranLoginPort;
 use App\Services\Messages\PortalMessageAccess;
 use App\Services\Notifications\NotificationDestination;
+use App\Services\Portal\DeviceSessionRegistry;
 use App\Services\Portal\PortalAccountAccess;
-use App\Services\Portal\PortalDeviceSessions;
 use App\Services\Portal\PortalSession;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -25,10 +25,10 @@ final class SessionController
 {
     public function __construct(
         private AdminIdentity $localIdentities,
-        private PortalAccounts $developmentAccounts,
+        private LocalPortalAccounts $developmentAccounts,
         private DoranLoginPort $doran,
         private DoranAccounts $doranAccounts,
-        private PortalDeviceSessions $devices,
+        private DeviceSessionRegistry $devices,
         private PortalSession $sessions,
         private PortalAccountAccess $access,
         private NotificationDestination $notificationDestinations,

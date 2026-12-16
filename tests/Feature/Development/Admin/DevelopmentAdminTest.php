@@ -3,7 +3,7 @@
 namespace Tests\Feature\Development\Admin;
 
 use App\Models\User;
-use App\Services\Portal\PortalDeviceSessions;
+use App\Services\Portal\DeviceSessionRegistry;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +26,7 @@ class DevelopmentAdminTest extends TestCase
         $this->withoutMiddleware(PreventRequestForgery::class);
         $this->postJson('/api/dev/admin/login', ['username' => 'sample-admin', 'password' => self::PASSWORD])->assertOk();
         $ids = DB::table('users')->orderBy('id')->pluck('id');
-        $devices = app(PortalDeviceSessions::class);
+        $devices = app(DeviceSessionRegistry::class);
         $devices->reserve($ids[0], 'synthetic-own-rollback', 'Other browser', null);
         $devices->reserve($ids[1], 'synthetic-foreign-rollback', 'Foreign browser', null);
         DB::unprepared("CREATE TRIGGER reject_dev_password_audit BEFORE INSERT ON auth_audit_events WHEN NEW.reason_code = 'dev_password_changed' BEGIN SELECT RAISE(ABORT, 'synthetic password audit failure'); END");
@@ -87,7 +87,7 @@ class DevelopmentAdminTest extends TestCase
         $this->withoutMiddleware(PreventRequestForgery::class);
         $account = DB::table('auth_identities')->where('username', 'sample-admin')->value('user_id');
         $other = DB::table('auth_identities')->where('username', 'other-admin')->value('user_id');
-        $devices = app(PortalDeviceSessions::class);
+        $devices = app(DeviceSessionRegistry::class);
         $keep = $devices->reserve($account, 'keep', 'Keep browser', null);
         $replace = $devices->reserve($account, 'replace', 'Replace browser', null);
         $devices->reserve($account, 'third', 'Third browser', null);
@@ -172,7 +172,7 @@ class DevelopmentAdminTest extends TestCase
         $this->withoutMiddleware(PreventRequestForgery::class);
         $this->postJson('/api/dev/admin/login', ['username' => 'sample-admin', 'password' => self::PASSWORD])->assertOk();
         $ids = DB::table('users')->orderBy('id')->pluck('id');
-        $devices = app(PortalDeviceSessions::class);
+        $devices = app(DeviceSessionRegistry::class);
         for ($i = 0; $i < 105; $i++) {
             $devices->audit('event_'.$i, $ids[0]);
             $devices->audit('foreign_'.$i, $ids[1]);
@@ -192,7 +192,7 @@ class DevelopmentAdminTest extends TestCase
         $this->getJson('/api/dev/admin/history')->assertUnauthorized();
         $this->postJson('/api/dev/admin/login', ['username' => 'sample-admin', 'password' => self::PASSWORD])->assertOk();
         $ids = DB::table('users')->orderBy('id')->pluck('id');
-        app(PortalDeviceSessions::class)->audit('foreign_event', $ids[1]);
+        app(DeviceSessionRegistry::class)->audit('foreign_event', $ids[1]);
         $response = $this->getJson('/api/dev/admin/history')->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')->assertJsonCount(1, 'events')
             ->assertJsonPath('events.0.reason_code', 'signed_in');
@@ -266,7 +266,7 @@ class DevelopmentAdminTest extends TestCase
         $this->withoutMiddleware(PreventRequestForgery::class);
         $this->postJson('/api/dev/admin/login', ['username' => 'sample-admin', 'password' => self::PASSWORD])->assertOk();
         $users = DB::table('users')->orderBy('id')->pluck('id');
-        $devices = app(PortalDeviceSessions::class);
+        $devices = app(DeviceSessionRegistry::class);
         $own = $devices->reserve($users[0], 'synthetic-own-device', 'Other browser', null);
         $foreign = $devices->reserve($users[1], 'synthetic-foreign-device', 'Foreign browser', null);
         $response = $this->getJson('/api/dev/admin/devices')->assertOk()->assertJsonCount(2, 'devices')
@@ -292,7 +292,7 @@ class DevelopmentAdminTest extends TestCase
         $this->withoutMiddleware(PreventRequestForgery::class);
         $this->postJson('/api/dev/admin/login', ['username' => 'sample-admin', 'password' => self::PASSWORD])->assertOk();
         $user = DB::table('users')->value('id');
-        $devices = app(PortalDeviceSessions::class);
+        $devices = app(DeviceSessionRegistry::class);
         $device = $devices->reserve($user, 'synthetic-rollback-device', 'Other browser', null);
         DB::unprepared("CREATE TRIGGER reject_dev_revoke_audit BEFORE INSERT ON auth_audit_events WHEN NEW.reason_code = 'dev_device_revoked' BEGIN SELECT RAISE(ABORT, 'synthetic audit failure'); END");
 

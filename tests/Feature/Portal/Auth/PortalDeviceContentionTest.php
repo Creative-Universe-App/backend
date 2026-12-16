@@ -3,7 +3,7 @@
 namespace Tests\Feature\Portal\Auth;
 
 use App\Services\Development\AdminIdentity;
-use App\Services\Portal\PortalDeviceSessions;
+use App\Services\Portal\DeviceSessionRegistry;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +39,7 @@ class PortalDeviceContentionTest extends TestCase
                 'user_id' => $user, 'provider' => 'local', 'provider_subject' => 'dev-admin:synthetic',
                 'username' => 'synthetic', 'password_hash' => Hash::make('old-synthetic-password'),
             ]);
-            $devices = app(PortalDeviceSessions::class);
+            $devices = app(DeviceSessionRegistry::class);
             $credentials = app(AdminIdentity::class);
             $observed = $a->table('auth_identities')->where('id', $identity)->value('password_hash');
             $caller = $devices->reserve($user, 'caller', 'Synthetic caller', null, [$identity, $observed]);
@@ -109,7 +109,7 @@ class PortalDeviceContentionTest extends TestCase
             $this->assertSame(1, (int) $b->selectOne('PRAGMA foreign_keys')->foreign_keys);
             $user = $a->table('users')->insertGetId(['name' => 'fixture']);
             $a->table('user_roles')->insert(['user_id' => $user, 'role' => 'admin', 'access_enabled' => true]);
-            $service = app(PortalDeviceSessions::class);
+            $service = app(DeviceSessionRegistry::class);
             $first = $service->reserve($user, 'first', 'fixture', null);
             $service->reserve($user, 'second', 'fixture', null);
             $service->reserve($user, 'third', 'fixture', null);

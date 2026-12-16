@@ -7,7 +7,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-class RequireDevelopmentAdmin
+class RequireLocalDevelopmentProfile
 {
     public function handle(Request $request, Closure $next, ?string $feature = null): Response
     {

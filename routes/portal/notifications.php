@@ -1,11 +1,11 @@
 <?php
 
 use App\Http\Controllers\Portal\Notifications\NotificationController;
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/portal/notifications')->name('portal.notifications.')
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(NotificationController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('read-all', 'readAll');

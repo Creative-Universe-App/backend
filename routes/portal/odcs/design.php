@@ -8,11 +8,11 @@ use App\Http\Controllers\Portal\ODCS\Design\DesignReplacementController;
 use App\Http\Controllers\Portal\ODCS\Design\DesignRequestController;
 use App\Http\Controllers\Portal\ODCS\Design\DesignSpecialController;
 use App\Http\Controllers\Portal\ODCS\Design\DesignWorkController;
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/portal/odcs/design/drafts')->name('portal.design.drafts.')
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(DesignDraftController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store');
@@ -20,7 +20,7 @@ Route::prefix('api/portal/odcs/design/drafts')->name('portal.design.drafts.')
         Route::patch('{draft}', 'update')->whereNumber('draft');
     });
 
-Route::prefix('api/portal/odcs/design')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/odcs/design')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(DesignRequestController::class)->group(function () {
         Route::get('drafts/{draft}/estimate', 'estimate')->whereNumber('draft');
         Route::post('drafts/{draft}/submit', 'submit')->whereNumber('draft');
@@ -37,7 +37,7 @@ Route::prefix('api/portal/odcs/design')->middleware(RequireDevelopmentAdmin::cla
     });
 
 Route::prefix('api/portal/odcs/design/requests/{design}')->where(['design' => '[0-9]+'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(DesignWorkController::class)->group(function () {
         Route::post('start', 'start');
         Route::post('reassign', 'reassign');
@@ -52,7 +52,7 @@ Route::prefix('api/portal/odcs/design/requests/{design}')->where(['design' => '[
         Route::get('timing', 'timing');
     });
 
-Route::prefix('api/portal/odcs/design/special')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/odcs/design/special')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->where(['project' => '[0-9]+', 'milestone' => '[0-9]+', 'account' => '[0-9]+', 'category' => '[a-z0-9-]+'])
     ->controller(DesignSpecialController::class)->group(function () {
         Route::post('/', 'store');
@@ -67,21 +67,21 @@ Route::prefix('api/portal/odcs/design/special')->middleware(RequireDevelopmentAd
     });
 
 Route::prefix('api/portal/odcs/design/requests/{design}')->where(['design' => '[0-9]+'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+    ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(DesignHandoffController::class)->group(function () {
         Route::post('handoff', 'choose');
         Route::post('handoff/confirm', 'confirm');
         Route::post('rating', 'rate');
     });
 
-Route::prefix('api/portal/odcs/design')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/odcs/design')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(DesignReplacementController::class)->group(function () {
         Route::get('replacements', 'index');
         Route::post('requests/{design}/replacements', 'propose')->whereNumber('design');
         Route::post('requests/{design}/replacements/{proposal}/decision', 'decide')->whereNumber(['design', 'proposal']);
     });
 
-Route::prefix('api/portal/odcs/design')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/odcs/design')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(DesignPauseController::class)->group(function () {
         Route::get('pause-requests', 'index');
         Route::post('requests/{design}/pause-requests', 'requestPause')->whereNumber('design');
@@ -89,7 +89,7 @@ Route::prefix('api/portal/odcs/design')->middleware(RequireDevelopmentAdmin::cla
         Route::post('requests/{design}/pause-requests/{pause}/decision', 'decide')->whereNumber(['design', 'pause']);
     });
 
-Route::prefix('api/portal/odcs/design')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
+Route::prefix('api/portal/odcs/design')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(DesignCancellationController::class)->group(function () {
         Route::get('cancellations', 'index');
         Route::post('requests/{design}/cancellations', 'requestCancellation')->whereNumber('design');

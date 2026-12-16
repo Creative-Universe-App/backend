@@ -1,0 +1,55 @@
+<?php
+
+namespace Tests\Feature\Portal\Auth;
+
+use App\Http\Middleware\RequireLocalDevelopmentProfile;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\TestCase;
+
+class LocalDevelopmentProfileTest extends TestCase
+{
+    public function test_mysql_development_profile_only_allows_opted_in_loopback_portal_routes(): void
+    {
+        $this->app->instance('env', 'local');
+        config([
+            'app.development_admin' => false,
+            'app.development_portal' => true,
+            'app.development_mysql_login' => true,
+            'app.development_password_change' => true,
+            'database.default' => 'mysql',
+            'database.connections.mysql.driver' => 'mysql',
+            'database.connections.mysql.host' => '127.0.0.1',
+            'session.driver' => 'database',
+            'session.connection' => 'mysql',
+        ]);
+
+        // Use the registered routes and run the profile middleware without opening a database session.
+        $runProfileMiddleware = function (string $name, string $feature, string $remoteAddress = '127.0.0.1'): Response {
+            $route = $this->app['router']->getRoutes()->getByName($name);
+            $this->assertContains(RequireLocalDevelopmentProfile::class.':'.$feature, $route->gatherMiddleware());
+            $request = Request::create('http://localhost'.route($name, absolute: false), $route->methods()[0], server: [
+                'REMOTE_ADDR' => $remoteAddress,
+            ]);
+            $request->setRouteResolver(fn () => $route);
+
+            return $this->app->make(RequireLocalDevelopmentProfile::class)
+                ->handle($request, fn () => response()->noContent(), $feature);
+        };
+
+        $login = fn () => $runProfileMiddleware('portal.login', 'app.development_portal');
+        $response = $login();
+        $this->assertSame(204, $response->getStatusCode());
+        $this->assertSame('no-store, private', $response->headers->get('Cache-Control'));
+        $this->assertSame(204, $runProfileMiddleware('portal.account.password', 'app.development_password_change')->getStatusCode());
+        $this->assertThrows(fn () => $runProfileMiddleware('portal.home', 'app.development_portal'), NotFoundHttpException::class);
+        $this->assertThrows(fn () => $runProfileMiddleware('portal.login', 'app.development_portal', '192.0.2.1'), NotFoundHttpException::class);
+
+        config(['session.connection' => 'sqlite']);
+        $this->assertThrows($login, NotFoundHttpException::class);
+
+        config(['session.connection' => 'mysql', 'app.development_mysql_login' => false]);
+        $this->assertThrows($login, NotFoundHttpException::class);
+    }
+}

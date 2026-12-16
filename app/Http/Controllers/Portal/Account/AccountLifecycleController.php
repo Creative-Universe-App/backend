@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Portal\Account;
 
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Notifications\PortalNotificationStore;
+use App\Services\Portal\DeviceSessionRegistry;
 use App\Services\Portal\PortalAccountAccess;
-use App\Services\Portal\PortalDeviceSessions;
 use App\Services\Portal\PortalSession;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 final class AccountLifecycleController
 {
-    public function __construct(private PortalSession $sessions, private PortalAccountAccess $access, private PortalDeviceSessions $devices, private PortalNotificationStore $notifications) {}
+    public function __construct(private PortalSession $sessions, private PortalAccountAccess $access, private DeviceSessionRegistry $devices, private PortalNotificationStore $notifications) {}
 
     public function index(Request $request): JsonResponse
     {

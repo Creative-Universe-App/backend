@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Portal\Account;
 
 use App\Services\Development\AdminIdentity;
-use App\Services\Portal\PortalDeviceSessions;
+use App\Services\Portal\DeviceSessionRegistry;
 use App\Services\Portal\PortalNameCorrection;
 use App\Services\Portal\PortalProfilePhoto;
 use App\Services\Portal\PortalSession;
@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 final class AccountController
 {
-    public function __construct(private PortalSession $sessions, private PortalDeviceSessions $devices, private PortalProfilePhoto $photos, private PortalNameCorrection $names) {}
+    public function __construct(private PortalSession $sessions, private DeviceSessionRegistry $devices, private PortalProfilePhoto $photos, private PortalNameCorrection $names) {}
 
     public function profile(Request $request): JsonResponse
     {
