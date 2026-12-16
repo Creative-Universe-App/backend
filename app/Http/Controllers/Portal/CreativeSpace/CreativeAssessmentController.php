@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\CreativeSpace;
 
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-final class PortalCreativeAssessmentController
+final class CreativeAssessmentController
 {
     private const PARTS = ['collaborative', 'performance', 'hrd'];
 

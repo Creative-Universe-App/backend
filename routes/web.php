@@ -5,9 +5,6 @@ use App\Http\Controllers\Auth\PortalAccountController;
 use App\Http\Controllers\Auth\PortalAccountLifecycleController;
 use App\Http\Controllers\Auth\PortalOnboardingController;
 use App\Http\Controllers\Auth\PortalSessionController;
-use App\Http\Controllers\PortalCreativeAssessmentController;
-use App\Http\Controllers\PortalCreativeReportController;
-use App\Http\Controllers\PortalCreativeSpaceController;
 use App\Http\Controllers\PortalDesignCancellationController;
 use App\Http\Controllers\PortalDesignDraftController;
 use App\Http\Controllers\PortalDesignHandoffController;
@@ -215,31 +212,7 @@ Route::prefix('api/portal/odcs/design')->middleware(RequireDevelopmentAdmin::cla
         Route::post('requests/{design}/cancellations/{cancellation}/decision', 'decide')->whereNumber(['design', 'cancellation']);
     });
 
-Route::prefix('api/portal/creative-space/reports/{member}/{period}')->where(['member' => '[0-9]+', 'period' => '[1-9][0-9]{3}-(0[1-9]|1[0-2])'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalCreativeReportController::class)->group(function () {
-        Route::get('/', 'detail');
-        Route::get('summary', 'summary');
-        Route::get('pdf', 'pdf');
-    });
-
-Route::prefix('api/portal/creative-space/assessments/{member}/{period}')->where(['member' => '[0-9]+', 'period' => '[1-9][0-9]{3}-(0[1-9]|1[0-2])'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalCreativeAssessmentController::class)->group(function () {
-        Route::put('/', 'save');
-        Route::post('publish', 'publish');
-        Route::post('correct', 'correct');
-    });
-
-Route::prefix('api/portal/creative-space')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalCreativeSpaceController::class)->group(function () {
-        Route::get('directory', 'index');
-        Route::get('showcase/{member}', 'showcase')->whereNumber('member');
-        Route::get('showcase/{member}/photo', 'photo')->whereNumber('member');
-        Route::patch('showcase/{member}/name', 'rename')->whereNumber('member');
-        Route::put('showcase/{member}/work-profile', 'updateWorkProfile')->whereNumber('member');
-        Route::get('membership-history/{member}', 'history')->whereNumber('member');
-    });
+require __DIR__.'/portal/creative-space.php';
 
 require __DIR__.'/portal/forms.php';
 

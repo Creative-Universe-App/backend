@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\CreativeSpace;
 
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalProfilePhoto;
@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-final class PortalCreativeSpaceController
+final class CreativeSpaceController
 {
     private const CREATIVE_ROLES = [...PortalSession::CREATIVE_LEADERS, ...PortalSession::CREATIVE_AGENTS];
 

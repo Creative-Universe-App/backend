@@ -14,6 +14,9 @@ app/Http/Controllers/Fixtures/Retail/RetailController.php
 app/Http/Controllers/Fixtures/Support/LoginSupportController.php
 app/Http/Controllers/Fixtures/Support/OperationsController.php
 app/Http/Controllers/Fixtures/Support/SupportController.php
+app/Http/Controllers/Portal/CreativeSpace/CreativeAssessmentController.php
+app/Http/Controllers/Portal/CreativeSpace/CreativeReportController.php
+app/Http/Controllers/Portal/CreativeSpace/CreativeSpaceController.php
 app/Http/Controllers/Portal/Forms/FormDraftController.php
 app/Http/Controllers/Portal/Forms/FormResponseController.php
 app/Http/Controllers/Portal/Messages/MessageController.php
@@ -37,6 +40,7 @@ routes/fixtures/odcs/production.php
 routes/fixtures/odcs/video.php
 routes/fixtures/retail.php
 routes/fixtures/support.php
+routes/portal/creative-space.php
 routes/portal/forms.php
 routes/portal/messages.php
 routes/portal/notifications.php

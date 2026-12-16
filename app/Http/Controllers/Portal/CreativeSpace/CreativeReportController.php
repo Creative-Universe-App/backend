@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\CreativeSpace;
 
 use App\Services\CreativeReportPdf;
 use App\Services\Portal\PortalAccountAccess;
@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
-final class PortalCreativeReportController
+final class CreativeReportController
 {
     public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts) {}
 
