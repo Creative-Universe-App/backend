@@ -1,7 +1,10 @@
-docs/rename.md
-docs/naming.md
-docs/architecture.md
 app/Http/Controllers/Fixtures/Forms/FormController.php
+app/Http/Controllers/Fixtures/Retail/RetailBranding.php
+app/Http/Controllers/Fixtures/Retail/RetailController.php
 app/Services/Fixtures/Forms/FormDefinition.php
+docs/architecture.md
+docs/naming.md
+docs/rename.md
 routes/fixtures/forms.php
+routes/fixtures/retail.php
 tests/Feature/Fixtures/Forms/FormTest.php

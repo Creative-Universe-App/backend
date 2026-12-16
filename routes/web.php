@@ -544,5 +544,5 @@ Route::prefix('api/creative-space')->middleware(RequireLocalPortalFixture::class
         Route::get('membership-history/{member}', 'history')->whereNumber('member');
     });
 
-require __DIR__.'/retail.php';
+require __DIR__.'/fixtures/retail.php';
 require __DIR__.'/fixtures/forms.php';

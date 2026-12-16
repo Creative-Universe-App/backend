@@ -1,11 +1,11 @@
 <?php
 
-use App\Http\Controllers\FixtureRetailController;
+use App\Http\Controllers\Fixtures\Retail\RetailController;
 use App\Http\Middleware\RequireLocalPortalFixture;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/retail')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixtureRetailController::class)->group(function () {
+    ->controller(RetailController::class)->group(function () {
         Route::get('timeline', 'timeline');
         Route::get('performance', 'performance');
         Route::put('access/{scope}/{user}', 'access')->whereIn('scope', ['branding', 'report'])->whereNumber('user');

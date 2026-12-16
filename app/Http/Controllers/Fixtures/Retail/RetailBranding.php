@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Fixtures\Retail;
 
 use App\Services\Retail\RetailOpeningProgress;
 use Illuminate\Http\JsonResponse;
@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
 
-trait FixtureRetailBranding
+trait RetailBranding
 {
     public function access(Request $request, string $scope, int $user): Response
     {

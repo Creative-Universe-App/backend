@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Fixtures\Retail;
+
+use App\Http\Controllers\Controller;
 
 use App\Services\FixturePortalPrincipal;
 use App\Services\Retail\RetailBranchIdentity;
@@ -12,9 +14,9 @@ use Illuminate\Support\Facades\DB;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
 
-final class FixtureRetailController extends Controller
+final class RetailController extends Controller
 {
-    use FixtureRetailBranding;
+    use RetailBranding;
 
     public function __construct(private FixturePortalPrincipal $principal) {}
 
