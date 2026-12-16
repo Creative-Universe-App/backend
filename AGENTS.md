@@ -4,15 +4,15 @@ Repo Laravel ini memiliki kontrak API, sesi Portal, otorisasi server, model data
 
 ## Pintu masuk tugas
 
-Ikuti [tata kelola bersama](https://github.com/Creative-Universe-App/docs/blob/main/GOVERNANCE.md) untuk discovery, sinkronisasi Git, Definition of Done, dan koordinasi lintas repo.
+Ikuti [tata kelola bersama](../docs/GOVERNANCE.md) untuk discovery, sinkronisasi Git, Definition of Done, dan koordinasi lintas repo.
 
 | Tugas | Pintu masuk |
 |---|---|
 | Kontrak endpoint, sesi atau izin | [Peta route dan tes](README.md#pintu-masuk-api-dan-tes) → route terdaftar → middleware, controller/layanan, serta feature test yang sesuai. |
-| Skema, migrasi dan data | [Migrasi Laravel](database/migrations/) dan [feature tests](tests/Feature/). Ikuti [kontrak, skema, dan data legacy](https://github.com/Creative-Universe-App/docs/blob/main/knowledge/kontrak-dan-data-legacy.md) jika perubahan melibatkan keputusan data lintas domain atau impor. |
+| Skema, migrasi dan data | [Migrasi Laravel](database/migrations/) dan [feature tests](tests/Feature/). Ikuti [kontrak, skema, dan data legacy](../docs/knowledge/kontrak-dan-data-legacy.md) jika perubahan melibatkan keputusan data lintas domain atau impor. |
 | Profil lokal dan pengujian | [Development lokal](README.md#development-lokal), [composer.json](composer.json) dan [profil tes](phpunit.xml). Verifikasi konfigurasi database sebelum operasi yang mengubah data. |
-| Kebutuhan, izin produk atau kontrak resmi | [Alur produk](https://github.com/Creative-Universe-App/docs/blob/main/README.md#alur-produk) → note domain yang relevan, lalu [Open Decisions](https://github.com/Creative-Universe-App/docs/blob/main/OPEN_DECISIONS.md) bila substansi masih terbuka. |
-| Perubahan yang dikonsumsi UI | [Panduan frontend](https://github.com/Creative-Universe-App/frontend/blob/main/README.md#documentation) untuk pemetaan tipe, state dan error pada revisi yang kompatibel. |
+| Kebutuhan, izin produk atau kontrak resmi | [Alur produk](../docs/README.md#alur-produk) → note domain yang relevan, lalu [Open Decisions](../docs/OPEN_DECISIONS.md) bila substansi masih terbuka. |
+| Perubahan yang dikonsumsi UI | [Panduan frontend](../frontend/README.md#documentation) untuk pemetaan tipe, state dan error pada revisi yang kompatibel. |
 
 Gunakan kemampuan Laravel dan pola layanan serta tes yang sudah ada. Letakkan otorisasi pada jalur server dan pertahankan batas profil serta middleware yang disetujui. Periksa akses per aksi/objek dan kompatibilitas data lama sesuai dampak. Gunakan data sintetis atau fixture yang berizin untuk pengujian lokal.
 

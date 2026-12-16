@@ -2,7 +2,7 @@
 
 Repository Laravel untuk API, sesi Portal, otorisasi server, skema dan feature tests. Manifest menerima PHP `~8.5.0`. Untuk mengulang baseline development gunakan PHP **8.5.7** dan Composer **2.10.1**. Dependensi aplikasi mengikuti [composer.json](composer.json) dan [composer.lock](composer.lock).
 
-Mulai dari [instruksi repo](AGENTS.md) untuk menemukan konteks, scope validasi, dan dokumen yang perlu dirawat. [Workflow lintas repo](https://github.com/Creative-Universe-App/docs/blob/main/GOVERNANCE.md)
+Mulai dari [instruksi repo](AGENTS.md) untuk menemukan konteks, scope validasi, dan dokumen yang perlu dirawat. [Workflow lintas repo](../docs/GOVERNANCE.md)
 
 ## Development lokal
 
@@ -121,11 +121,11 @@ mempertahankan konfigurasi proses PHP saat server dimulai.
 | Cari | Sumber |
 |---|---|
 | Registrasi Portal dan profilnya | [routes/web.php](routes/web.php) mendaftarkan `/api/portal/*` untuk Portal development. [Gerbang development](app/Http/Middleware/RequireDevelopmentAdmin.php) membatasi akses pada profil lokal yang diaktifkan, loopback, SQLite dan sesi database. [routes/api.php](routes/api.php) adalah placeholder. |
-| Onboarding dan akses Home | [Controller onboarding](app/Http/Controllers/Auth/PortalOnboardingController.php), [tes onboarding development](tests/Feature/DevelopmentPortalOnboardingTest.php) dan pemetaan UI/API terpin. Maintainer backend merawat semantik request, response, izin dan tes. Maintainer frontend mereview perubahan yang memengaruhi state layar dan tipe konsumen. [Alur Portal](https://github.com/Creative-Universe-App/docs/blob/main/knowledge/portal-login-onboarding-home.md#alur-state-ui-dan-api-development) |
+| Onboarding dan akses Home | [Controller onboarding](app/Http/Controllers/Auth/PortalOnboardingController.php), [tes onboarding development](tests/Feature/DevelopmentPortalOnboardingTest.php) dan pemetaan UI/API terpin. Maintainer backend merawat semantik request, response, izin dan tes. Maintainer frontend mereview perubahan yang memengaruhi state layar dan tipe konsumen. [Alur Portal](../docs/knowledge/portal-login-onboarding-home.md#alur-state-ui-dan-api-development) |
 | Fixture testing | [routes/web.php](routes/web.php) memuat [routes/retail.php](routes/retail.php) dan [routes/fixture-forms.php](routes/fixture-forms.php) untuk fixture. [Gerbang fixture](app/Http/Middleware/RequireLocalPortalFixture.php) mensyaratkan opt-in di lingkungan testing. Cocokkan route dengan [feature tests](tests/Feature/) dan [migrasi](database/migrations/). |
-| Health dan fondasi sesi | [bootstrap/app.php](bootstrap/app.php) mendaftarkan `/up` dan middleware API stateful. `/sanctum/csrf-cookie` melayani bootstrap cookie CSRF Sanctum. Bukti integrasi login resmi mengikuti gerbang baseline. [Bukti PoC sintetis](https://github.com/Creative-Universe-App/docs/blob/main/feasibility/FRONTEND_BACKEND_INTEGRATION.md#bukti-poc-terisolasi) |
+| Health dan fondasi sesi | [bootstrap/app.php](bootstrap/app.php) mendaftarkan `/up` dan middleware API stateful. `/sanctum/csrf-cookie` melayani bootstrap cookie CSRF Sanctum. Bukti integrasi login resmi mengikuti gerbang baseline. [Bukti PoC sintetis](../docs/feasibility/FRONTEND_BACKEND_INTEGRATION.md#bukti-poc-terisolasi) |
 
-Gunakan [Knowledge Base](https://github.com/Creative-Universe-App/docs) untuk kebutuhan lintas repo, keputusan bisnis, dan status bukti. Perbarui README ini saat registrasi atau profil lokal berubah. Perubahan kontrak perlu rujukan konsumen dan tes pada revisi yang kompatibel.
+Gunakan [Knowledge Base](../docs/README.md) untuk kebutuhan lintas repo, keputusan bisnis, dan status bukti. Perbarui README ini saat registrasi atau profil lokal berubah. Perubahan kontrak perlu rujukan konsumen dan tes pada revisi yang kompatibel.
 
 ## Dokumentasi teknis
 
@@ -136,4 +136,4 @@ Perbarui petunjuk lokal dan peta route di README ketika entry point atau profil 
 
 ## Target cPanel
 
-Rilis terpadu memakai Laravel sebagai struktur paket dan hasil static export Next.js di `public/`. Document root host mengarah ke direktori `public/` paket yang telah dirakit. Persyaratan runtime, routing, engine, smoke dan restore mengikuti [gerbang cPanel](https://github.com/Creative-Universe-App/docs/blob/main/feasibility/CPANEL_COMPATIBILITY.md#mandatory-hosting-requirements-dan-checklist-verifikasi) dan [Backend Production Readiness](https://github.com/Creative-Universe-App/docs/blob/main/feasibility/BACKEND_PRODUCTION_READINESS.md#p0--gerbang-rilis). Bukti SQLite lokal berlaku untuk development dan testing.
+Rilis terpadu memakai Laravel sebagai struktur paket dan hasil static export Next.js di `public/`. Document root host mengarah ke direktori `public/` paket yang telah dirakit. Persyaratan runtime, routing, engine, smoke dan restore mengikuti [gerbang cPanel](../docs/feasibility/CPANEL_COMPATIBILITY.md#mandatory-hosting-requirements-dan-checklist-verifikasi) dan [Backend Production Readiness](../docs/feasibility/BACKEND_PRODUCTION_READINESS.md#p0--gerbang-rilis). Bukti SQLite lokal berlaku untuk development dan testing.
