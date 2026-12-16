@@ -17,7 +17,6 @@ use App\Http\Controllers\PortalDesignRequestController;
 use App\Http\Controllers\PortalDesignSpecialController;
 use App\Http\Controllers\PortalDesignWorkController;
 use App\Http\Controllers\PortalLoginSupportController;
-use App\Http\Controllers\PortalMessageController;
 use App\Http\Controllers\PortalNotificationController;
 use App\Http\Controllers\PortalOperationsController;
 use App\Http\Controllers\PortalPhotoMoodboardController;
@@ -167,21 +166,7 @@ Route::prefix('api/portal/notifications')->name('portal.notifications.')
         Route::post('{notification}/open', 'open')->whereNumber('notification');
     });
 
-Route::prefix('api/portal/messages')->name('portal.messages.')
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalMessageController::class)->group(function () {
-        Route::get('contacts', 'contacts');
-        Route::get('conversations', 'index')->name('index');
-        Route::post('conversations', 'store');
-        Route::get('conversations/{conversation}/messages', 'messages')->whereNumber('conversation')->name('history');
-        Route::post('conversations/{conversation}/messages', 'send')->whereNumber('conversation');
-        Route::get('conversations/{conversation}/media', 'media')->whereNumber('conversation');
-        Route::get('conversations/{conversation}/messages/{message}', 'showMessage')->whereNumber(['conversation', 'message'])->name('show');
-        Route::get('conversations/{conversation}/messages/{message}/reference', 'openReference')->whereNumber(['conversation', 'message']);
-        Route::get('conversations/{conversation}/messages/{message}/attachment', 'attachment')->whereNumber(['conversation', 'message']);
-        Route::post('conversations/{conversation}/read', 'checkpoint')->whereNumber('conversation');
-        Route::patch('conversations/{conversation}/preferences', 'preferences')->whereNumber('conversation');
-    });
+require __DIR__.'/portal/messages.php';
 
 Route::prefix('api/portal/odcs/design/drafts')->name('portal.design.drafts.')
     ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')

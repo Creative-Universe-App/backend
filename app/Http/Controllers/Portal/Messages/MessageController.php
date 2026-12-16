@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\Messages;
 
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Messages\PortalMessageAccess;
@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 
-final class PortalMessageController
+final class MessageController
 {
     public function __construct(
         private PortalSession $sessions,
