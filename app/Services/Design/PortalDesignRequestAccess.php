@@ -23,6 +23,15 @@ final class PortalDesignRequestAccess
         return $row;
     }
 
+    public function lockAssignedTask(array $current, int $design): object
+    {
+        abort_unless($current['state'] === 'completed' && in_array($current['role'], self::DESIGNER_ROLES, true), 403);
+        $task = $this->task($design, lock: true);
+        abort_unless($task->designer_id === $current['user']->id, 404);
+
+        return $task;
+    }
+
     public function supervised(array $current): Builder
     {
         abort_unless($current['state'] === 'completed' && in_array($current['role'], ['manager', 'spv'], true), 403);

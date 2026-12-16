@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Portal\ODCS\Design;
 use App\Services\Design\PortalDesignPlanning;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Design\PortalDesignTimer;
+use App\Services\Design\StartDesignWork;
 use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Portal\PortalSession;
 use Carbon\CarbonImmutable;
@@ -21,45 +22,13 @@ final class DesignWorkController
         private PortalDesignPlanning $planning,
         private PortalNotificationStore $notifications,
         private PortalDesignTimer $timer,
+        private StartDesignWork $startWork,
     ) {}
 
     public function start(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transaction($request, function (array $current) use ($design): JsonResponse {
-            $this->planning->lockDesigner($current['user']->id);
-            $task = $this->assigned($current, $design);
-            $active = DB::table('design_work_sessions')->where('active_designer_id', $task->designer_id)->lockForUpdate()->first();
-            if ($task->status === 'working' && $active?->design_request_id === $design) {
-                return $this->state($task);
-            }
-            abort_if($active !== null, 409, 'The Designer already has an active timer.');
-            abort_unless(in_array($task->status, ['queued', 'paused', 'spv_revision', 'minor_queued'], true) && $task->accepted_minutes > 0, 409);
-            $this->requireNext($task);
-            $revision = $this->activeMinor($design);
-            $paused = $task->status === 'paused' ? DB::table('design_work_sessions')->where('design_request_id', $design)
-                ->orderByDesc('id')->lockForUpdate()->first(['id', 'kind']) : null;
-            $kind = match (true) {
-                $paused !== null => $paused->kind,
-                $task->status === 'spv_revision' => 'spv_revision',
-                $revision !== null => 'orderer_revision',
-                default => 'production',
-            };
-            $at = CarbonImmutable::now('UTC');
-            $changes = ['status' => 'working'];
-            if ($task->first_started_at === null) {
-                $changes += ['first_started_at' => $at, 'sla_due_at' => $this->planning->dueAt($task->designer_id, $task->accepted_minutes, $at)];
-            }
-            $session = DB::table('design_work_sessions')->insertGetId([
-                'design_request_id' => $design, 'designer_id' => $task->designer_id, 'active_designer_id' => $task->designer_id,
-                'kind' => $kind, 'started_at' => $at, 'revision_id' => $revision?->id,
-            ]);
-            if ($paused !== null) {
-                $this->timer->resume($paused->id, $session);
-            }
-            DB::table('design_requests')->where('id', $design)->update($changes);
-
-            return $this->state($this->access->task($design));
-        });
+        return $this->sessions->transaction($request, fn (array $current) =>
+            $this->state($this->startWork->start($current, $design)));
     }
 
     public function requestUrgent(Request $request, int $design): JsonResponse
@@ -178,7 +147,7 @@ final class DesignWorkController
     public function submitOutput(Request $request, int $design): JsonResponse
     {
         return $this->sessions->transaction($request, function (array $current) use ($request, $design): JsonResponse {
-            $task = $this->assigned($current, $design);
+            $task = $this->access->lockAssignedTask($current, $design);
             $input = $request->validate(['key' => ['required', 'uuid'], 'output' => ['required', 'string', 'max:10000'],
                 'file' => ['sometimes', 'required', 'file', 'max:10240', 'mimes:png,jpg,jpeg,webp,pdf,txt']]);
             $file = $input['file'] ?? null;
@@ -245,7 +214,7 @@ final class DesignWorkController
                 if ($task->first_delivered_at === null) {
                     $changes += ['first_delivered_at' => $at, 'first_delivered_version' => $version];
                 }
-                $revision = $this->activeMinor($design);
+                $revision = $this->timer->lockActiveMinorRevision($design);
                 if ($revision !== null) {
                     DB::table('design_revision_work')->where('id', $revision->id)->update(['resolved_output_version' => $version]);
                 }
@@ -264,7 +233,7 @@ final class DesignWorkController
     {
         return $this->sessions->transaction($request, function (array $current) use ($request, $design): JsonResponse {
             $this->planning->lockDesigner($current['user']->id);
-            $task = $this->assigned($current, $design);
+            $task = $this->access->lockAssignedTask($current, $design);
             $input = $request->validate([
                 'version' => ['required', 'integer', 'min:1'],
                 'minutes' => ['required', 'integer', 'min:1', 'max:37800'],
@@ -414,35 +383,6 @@ final class DesignWorkController
         return response()->json($this->fields($task) + ['work_sessions' => $sessions]);
     }
 
-    private function requireNext(object $task): void
-    {
-        $queue = DB::table('design_requests')->where('designer_id', $task->designer_id);
-        $revision = (clone $queue)->where('status', 'spv_revision')
-            ->orderBy(DB::table('design_output_reviews')->whereColumn('design_request_id', 'design_requests.id')->selectRaw('max(reviewed_at)'))
-            ->orderBy('id')->lockForUpdate()->value('id');
-        if ($revision !== null) {
-            abort_unless($revision === $task->id, 409, 'An internal revision takes precedence.');
-        } elseif ($task->status !== 'paused') {
-            $today = CarbonImmutable::now('Asia/Jakarta')->toDateString();
-            $head = $queue->leftJoin('design_revision_work as revisions', fn ($join) => $join->on('revisions.design_request_id', '=', 'design_requests.id')
-                ->whereNull('revisions.resolved_output_version'))
-                ->where(fn ($ready) => $ready->whereIn('status', ['queued', 'paused'])
-                    ->orWhere(fn ($minor) => $minor->where('status', 'minor_queued')->where('revisions.planned_start_date', '<=', $today)))
-                ->orderByRaw("case when status = 'paused' then 0 else 1 end")
-                ->orderBy('accepted_quadrant')->orderByRaw("case when status = 'minor_queued' then 0 else 1 end")
-                ->orderByRaw('case when queue_position is null then 1 else 0 end')->orderBy('queue_position')
-                ->orderByRaw('coalesce(revisions.ready_at, design_requests.accepted_at)')
-                ->orderBy('target_date')->orderBy('design_requests.id')->lockForUpdate()->value('design_requests.id');
-            abort_unless($head === $task->id, 409, 'A queued request takes precedence.');
-        }
-    }
-
-    private function activeMinor(int $design): ?object
-    {
-        return DB::table('design_revision_work')->where('design_request_id', $design)
-            ->whereNull('resolved_output_version')->lockForUpdate()->first();
-    }
-
     private function pauseForRevision(int $designer, int $design): void
     {
         $active = DB::table('design_work_sessions')->where('active_designer_id', $designer)
@@ -451,15 +391,6 @@ final class DesignWorkController
             $this->timer->stop($active->id, 'paused_for_revision', $design);
             DB::table('design_requests')->where('id', $active->design_request_id)->update(['status' => 'paused']);
         }
-    }
-
-    private function assigned(array $current, int $design): object
-    {
-        abort_unless($current['state'] === 'completed' && in_array($current['role'], PortalDesignRequestAccess::DESIGNER_ROLES, true), 403);
-        $task = $this->access->task($design, lock: true);
-        abort_unless($task->designer_id === $current['user']->id, 404);
-
-        return $task;
     }
 
     private function readable(array $current, int $design): object

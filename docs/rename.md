@@ -45,6 +45,7 @@ app/Http/Controllers/Portal/Retail/RetailOpeningController.php
 app/Http/Controllers/Portal/Retail/RetailStoreController.php
 app/Http/Controllers/Portal/Support/LoginSupportController.php
 app/Http/Controllers/Portal/Support/SupportController.php
+app/Services/Design/StartDesignWork.php
 app/Services/Development/DevelopmentProfile.php
 app/Services/Fixtures/Forms/FormDefinition.php
 app/Services/Notifications/NotificationDestination.php
