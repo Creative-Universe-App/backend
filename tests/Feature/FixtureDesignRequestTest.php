@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\FixtureDesignController;
+use App\Http\Controllers\Fixtures\ODCS\Design\DesignController;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -113,7 +113,7 @@ class FixtureDesignRequestTest extends TestCase
             $this->asAccount($designer);
             $request = Request::create('/fixture', 'POST');
             $request->setLaravelSession(app('session')->driver());
-            $accept = fn () => app(FixtureDesignController::class)->accept($request, $id)->getData(true);
+            $accept = fn () => app(DesignController::class)->accept($request, $id)->getData(true);
             $a->beginTransaction();
             $first = $accept();
             DB::setDefaultConnection('design_b');

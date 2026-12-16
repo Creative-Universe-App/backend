@@ -1,13 +1,13 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Fixtures\Support;
 
 use App\Services\FixturePortalPrincipal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-final class FixtureOperationsController
+final class OperationsController
 {
     public function __construct(private FixturePortalPrincipal $principal) {}
 

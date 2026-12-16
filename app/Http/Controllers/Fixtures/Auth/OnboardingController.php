@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Auth;
+namespace App\Http\Controllers\Fixtures\Auth;
 
 use App\Services\PortalDeviceSessions;
 use Illuminate\Http\JsonResponse;
@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-final class FixtureOnboardingController
+final class OnboardingController
 {
     private const CREATIVE_ROLES = ['creative_designer', 'creative_video', 'content_creator', 'creative_video_analyst'];
 

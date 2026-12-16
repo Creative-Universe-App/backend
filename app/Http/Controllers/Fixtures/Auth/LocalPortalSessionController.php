@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Auth;
+namespace App\Http\Controllers\Fixtures\Auth;
 
 use App\Models\User;
 use App\Services\PortalDeviceSessions;

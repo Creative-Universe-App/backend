@@ -1,14 +1,15 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Fixtures\ODCS\Photo;
 
+use App\Http\Controllers\Controller;
 use App\Services\FixturePortalPrincipal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
-final class FixturePhotoController extends Controller
+final class PhotoController extends Controller
 {
     public function __construct(private FixturePortalPrincipal $principal) {}
 

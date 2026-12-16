@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Auth;
+namespace App\Http\Controllers\Fixtures\Auth;
 
 use App\Services\FixturePortalPrincipal;
 use Illuminate\Http\JsonResponse;
@@ -9,7 +9,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-final class FixturePortalController
+final class PortalController
 {
     private const PHOTO_URL = '/api/auth/account/photo';
 

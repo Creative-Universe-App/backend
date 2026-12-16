@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Fixtures\CreativeSpace;
 
 use App\Services\FixturePortalPrincipal;
 use Illuminate\Database\Query\Builder;
@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
-final class FixtureCreativeSpaceController
+final class CreativeSpaceController
 {
     public function __construct(private FixturePortalPrincipal $principal) {}
 

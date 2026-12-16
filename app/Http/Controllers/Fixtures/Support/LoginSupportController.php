@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Fixtures\Support;
 
 use App\Services\FixturePortalPrincipal;
 use App\Services\Support\LoginTicketIntake;
@@ -8,7 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-final class FixtureLoginSupportController
+final class LoginSupportController
 {
     public function __construct(private FixturePortalPrincipal $principal) {}
 

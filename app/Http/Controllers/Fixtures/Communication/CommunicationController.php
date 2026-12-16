@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Fixtures\Communication;
 
 use App\Events\FixtureInboxChanged;
 use App\Services\FixturePortalPrincipal;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Throwable;
 
-final class FixtureCommunicationController
+final class CommunicationController
 {
     public function __construct(private FixturePortalPrincipal $principal) {}
 

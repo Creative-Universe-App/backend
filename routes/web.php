@@ -1,23 +1,10 @@
 <?php
 
 use App\Http\Controllers\Auth\DevelopmentAdminController;
-use App\Http\Controllers\Auth\DoranFixtureLoginController;
-use App\Http\Controllers\Auth\FixtureOnboardingController;
-use App\Http\Controllers\Auth\FixturePortalController;
-use App\Http\Controllers\Auth\LocalPortalSessionController;
 use App\Http\Controllers\Auth\PortalAccountController;
 use App\Http\Controllers\Auth\PortalAccountLifecycleController;
 use App\Http\Controllers\Auth\PortalOnboardingController;
 use App\Http\Controllers\Auth\PortalSessionController;
-use App\Http\Controllers\FixtureAssessmentController;
-use App\Http\Controllers\FixtureCommunicationController;
-use App\Http\Controllers\FixtureCreativeSpaceController;
-use App\Http\Controllers\FixtureDesignController;
-use App\Http\Controllers\FixtureLoginSupportController;
-use App\Http\Controllers\FixtureOperationsController;
-use App\Http\Controllers\FixturePhotoController;
-use App\Http\Controllers\FixtureSupportController;
-use App\Http\Controllers\FixtureVideoController;
 use App\Http\Controllers\PortalCreativeAssessmentController;
 use App\Http\Controllers\PortalCreativeReportController;
 use App\Http\Controllers\PortalCreativeSpaceController;
@@ -45,7 +32,6 @@ use App\Http\Controllers\PortalRetailStoreController;
 use App\Http\Controllers\PortalSupportController;
 use App\Http\Controllers\PortalVideoPreproductionController;
 use App\Http\Middleware\RequireDevelopmentAdmin;
-use App\Http\Middleware\RequireLocalPortalFixture;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/dev/admin')->name('dev.admin.')->middleware(RequireDevelopmentAdmin::class)
@@ -429,120 +415,21 @@ Route::prefix('api/portal/retail')->middleware(RequireDevelopmentAdmin::class.':
     });
 
 // Fixture routes retain their separate testing-only gate.
-Route::post('api/auth/doran/login', DoranFixtureLoginController::class)
-    ->middleware([RequireLocalPortalFixture::class, 'throttle:20,1']);
+require __DIR__.'/fixtures/auth.php';
 
-Route::prefix('api/auth')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixtureOnboardingController::class)->group(function () {
-        Route::get('onboarding', 'status');
-        Route::post('onboarding', 'submit');
-        Route::post('onboarding/logout', 'logout');
-        Route::post('creative-approvals/{candidate}/decision', 'decision')->whereNumber('candidate');
-        Route::post('lifecycle/{candidate}/{action}', 'lifecycle')->whereNumber('candidate')->whereIn('action', ['resign', 'reactivate']);
-    });
+require __DIR__.'/fixtures/communication.php';
 
-Route::prefix('api/auth')->middleware(RequireLocalPortalFixture::class)
-    ->controller(LocalPortalSessionController::class)->group(function () {
-        Route::post('login', 'login')->middleware('throttle:20,1');
-        Route::get('me', 'me');
-        Route::get('admin', 'admin');
-        Route::get('devices', 'index');
-        Route::delete('devices/{device}', 'revoke')->whereNumber('device');
-        Route::post('logout', 'logout');
-        Route::post('logout-all', 'logoutAll');
-    });
+require __DIR__.'/fixtures/support.php';
 
-Route::prefix('api/auth')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixturePortalController::class)->group(function () {
-        Route::get('home', 'home');
-        Route::get('home/modules/{module}', 'module');
-        Route::get('account', 'account');
-        Route::patch('account', 'updateAccount');
-        Route::get('account/photo', 'photo');
-        Route::post('account/photo', 'replacePhoto');
-        Route::delete('account/photo', 'removePhoto');
-    });
+require __DIR__.'/fixtures/odcs/design.php';
 
-Route::prefix('api/communication')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixtureCommunicationController::class)->group(function () {
-        Route::get('conversations/{conversation}/messages', 'messages')->whereNumber('conversation');
-        Route::post('conversations/{conversation}/messages', 'send')->whereNumber('conversation');
-        Route::get('conversations/{conversation}/messages/{message}/attachment', 'attachment')->whereNumber(['conversation', 'message']);
-        Route::get('inbox', 'inbox');
-    });
+require __DIR__.'/fixtures/odcs/video.php';
 
-Route::prefix('api/support')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixtureSupportController::class)->group(function () {
-        Route::get('guides', 'guides');
-        Route::get('tickets', 'index');
-        Route::post('tickets', 'store');
-        Route::get('queue', 'queue');
-        Route::get('tickets/{ticket}', 'show')->whereNumber('ticket');
-        Route::post('tickets/{ticket}/claim', 'claim')->whereNumber('ticket');
-        Route::patch('tickets/{ticket}/status', 'status')->whereNumber('ticket');
-    });
+require __DIR__.'/fixtures/odcs/photo.php';
 
-Route::prefix('api/support')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixtureLoginSupportController::class)->group(function () {
-        Route::post('login-tickets', 'store')->middleware('throttle:10,1');
-        Route::get('login-queue', 'queue');
-        Route::get('login-queue/{reference}', 'show')->whereUuid('reference');
-    });
+require __DIR__.'/fixtures/odcs/production.php';
 
-Route::prefix('api/support/operations')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixtureOperationsController::class)->group(function () {
-        Route::get('/', 'overview');
-        Route::get('audit', 'audit');
-    });
-
-Route::prefix('api/odcs/design')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixtureDesignController::class)->group(function () {
-        Route::post('requests', 'store');
-        Route::post('requests/{design}/acc', 'accept')->whereNumber('design');
-        Route::get('requests/{design}', 'execute')->whereNumber('design');
-        Route::post('requests/{design}/{action}', 'execute')->whereNumber('design')
-            ->whereIn('action', ['start', 'versions', 'review-internal', 'review-orderer', 'propose-replacement', 'decide-replacement', 'handoff-mode', 'handoff', 'rating', 'reassign']);
-    });
-
-Route::prefix('api/odcs/video/requests')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixtureVideoController::class)->group(function () {
-        Route::post('/', 'store');
-        Route::get('{video}', 'show')->whereNumber('video');
-        Route::post('{video}/{action}', 'execute')->whereNumber('video')
-            ->whereIn('action', ['brief', 'brief-acc', 'assign', 'plan', 'authorize', 'shoot', 'output', 'review', 'revise', 'handoff', 'publish', 'monitor']);
-    });
-
-Route::prefix('api/odcs/photo/requests')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixturePhotoController::class)->group(function () {
-        Route::post('/', 'store');
-        Route::get('{photo}', 'show')->whereNumber('photo');
-        Route::post('{photo}/{action}', 'execute')->whereNumber('photo')->whereIn('action', ['assign', 'moodboard', 'review', 'offer', 'receive']);
-    });
-
-Route::prefix('api/odcs/production/agendas')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixturePhotoController::class)->group(function () {
-        Route::post('/', 'schedule');
-        Route::get('{agenda}', 'agenda')->whereNumber('agenda');
-        Route::post('{agenda}/finish', 'finishAgenda')->whereNumber('agenda');
-    });
-
-Route::prefix('api/creative-space')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixtureAssessmentController::class)->group(function () {
-        Route::put('assessments/{member}/{period}', 'save')->whereNumber('member');
-        Route::post('assessments/{member}/{period}/publish', 'publish')->whereNumber('member');
-        Route::post('assessments/{member}/{period}/correct', 'correct')->whereNumber('member');
-        Route::get('reports/{member}/{period}', 'summary')->whereNumber('member');
-        Route::get('reports/{member}/{period}/detail', 'detail')->whereNumber('member');
-        Route::get('reports/{member}/{period}/pdf', 'pdf')->whereNumber('member');
-    });
-
-Route::prefix('api/creative-space')->middleware(RequireLocalPortalFixture::class)
-    ->controller(FixtureCreativeSpaceController::class)->group(function () {
-        Route::get('directory', 'index');
-        Route::get('showcase/{member}', 'showcase')->whereNumber('member');
-        Route::get('showcase/{member}/photo', 'photo')->whereNumber('member')->name('fixture.creative-space.photo');
-        Route::get('membership-history/{member}', 'history')->whereNumber('member');
-    });
+require __DIR__.'/fixtures/creative-space.php';
 
 require __DIR__.'/fixtures/retail.php';
 require __DIR__.'/fixtures/forms.php';

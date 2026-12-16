@@ -1,14 +1,15 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Fixtures\ODCS\Video;
 
+use App\Http\Controllers\Controller;
 use App\Services\FixturePortalPrincipal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
-final class FixtureVideoController extends Controller
+final class VideoController extends Controller
 {
     public function __construct(private FixturePortalPrincipal $principal) {}
 

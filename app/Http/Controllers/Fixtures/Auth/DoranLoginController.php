@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Auth;
+namespace App\Http\Controllers\Fixtures\Auth;
 
 use App\Services\Doran\DoranAccounts;
 use App\Services\Doran\DoranLoginPort;
@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use PDOException;
 
-final class DoranFixtureLoginController
+final class DoranLoginController
 {
     public function __construct(private DoranAccounts $accounts) {}
 

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\FixtureSupportController;
+use App\Http\Controllers\Fixtures\Support\SupportController;
 use App\Models\User;
 use App\Services\PortalDeviceSessions;
 use Illuminate\Database\QueryException;
@@ -54,7 +54,7 @@ class FixtureSupportContentionTest extends TestCase
                 $request = Request::create('/fixture', 'POST');
                 $request->setLaravelSession($session);
 
-                return app(FixtureSupportController::class)->claim($request, $ticket);
+                return app(SupportController::class)->claim($request, $ticket);
             };
             $a->beginTransaction();
             $this->assertSame(200, $claim('alpha')->getStatusCode());

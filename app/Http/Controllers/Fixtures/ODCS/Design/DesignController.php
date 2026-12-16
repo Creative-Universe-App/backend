@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Fixtures\ODCS\Design;
 
+use App\Http\Controllers\Controller;
 use App\Services\Design\DesignCapacity;
 use App\Services\FixturePortalPrincipal;
 use Carbon\CarbonImmutable;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-final class FixtureDesignController extends Controller
+final class DesignController extends Controller
 {
     public function __construct(private FixturePortalPrincipal $principal, private DesignCapacity $calendar) {}
 

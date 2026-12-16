@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Fixtures\CreativeSpace;
 
 use App\Services\CreativeReportPdf;
 use App\Services\FixturePortalPrincipal;
@@ -11,7 +11,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
-final class FixtureAssessmentController
+final class AssessmentController
 {
     private const MAXIMUM = ['collaborative' => 30, 'performance' => 50, 'hrd' => 20];
 
