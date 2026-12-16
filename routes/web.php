@@ -16,8 +16,6 @@ use App\Http\Controllers\PortalDesignReplacementController;
 use App\Http\Controllers\PortalDesignRequestController;
 use App\Http\Controllers\PortalDesignSpecialController;
 use App\Http\Controllers\PortalDesignWorkController;
-use App\Http\Controllers\PortalFormDraftController;
-use App\Http\Controllers\PortalFormResponseController;
 use App\Http\Controllers\PortalLoginSupportController;
 use App\Http\Controllers\PortalMessageController;
 use App\Http\Controllers\PortalNotificationController;
@@ -297,34 +295,7 @@ Route::prefix('api/portal/creative-space')->middleware(RequireDevelopmentAdmin::
         Route::get('membership-history/{member}', 'history')->whereNumber('member');
     });
 
-Route::prefix('api/portal/forms/drafts')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalFormDraftController::class)->group(function () {
-        Route::get('', 'index');
-        Route::post('', 'store');
-        Route::get('{form}', 'show')->whereNumber('form');
-        Route::put('{form}', 'update')->whereNumber('form');
-        Route::post('{form}/preview', 'preview')->whereNumber('form');
-        Route::post('{form}/publish', 'publish')->whereNumber('form');
-        Route::post('{form}/close', 'close')->whereNumber('form');
-    });
-
-Route::prefix('api/portal/forms/{form}/responses')->where(['form' => '[0-9]+'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalFormResponseController::class)->group(function () {
-        Route::get('/', 'index');
-        Route::get('export', 'export');
-        Route::put('access/{account}', 'setAccess')->whereNumber('account');
-        Route::post('/', 'store');
-        Route::put('{response}', 'update')->whereNumber('response');
-        Route::delete('{response}', 'delete')->whereNumber('response');
-    });
-
-Route::prefix('api/portal/forms/{form}/public')->where(['form' => '[0-9]+'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalFormResponseController::class)->group(function () {
-        Route::get('/', 'publicForm');
-        Route::post('/', 'publicSubmit')->middleware('throttle:15,1,public-form');
-    });
+require __DIR__.'/portal/forms.php';
 
 Route::prefix('api/portal/odcs/production/agendas')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
     ->controller(PortalProductionAgendaController::class)->group(function () {

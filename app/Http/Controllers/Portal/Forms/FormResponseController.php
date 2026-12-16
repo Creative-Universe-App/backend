@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\Forms;
 
 use App\Services\Forms\PortalFormDefinition;
 use App\Services\Portal\PortalAccountAccess;
@@ -12,7 +12,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-final class PortalFormResponseController
+final class FormResponseController
 {
     public function __construct(private PortalSession $sessions, private PortalFormDefinition $definitions, private PortalAccountAccess $accounts) {}
 

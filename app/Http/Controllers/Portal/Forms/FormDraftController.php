@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\Forms;
 
 use App\Services\Forms\PortalFormDefinition;
 use App\Services\Portal\PortalSession;
@@ -9,7 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-final class PortalFormDraftController
+final class FormDraftController
 {
     public function __construct(private PortalSession $sessions, private PortalFormDefinition $definitions) {}
 
