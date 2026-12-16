@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\ODCS\Production;
 
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
-final class PortalProductionAgendaController
+final class ProductionAgendaController
 {
     private const CREW = ['creative_video', 'creative_video_analyst', 'content_creator'];
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\ODCS\Design;
 
 use App\Services\Design\PortalDesignBriefs;
 use App\Services\Design\PortalDesignRequestAccess;
@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-final class PortalDesignReplacementController
+final class DesignReplacementController
 {
     public function __construct(
         private PortalSession $sessions,

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\ODCS\Design;
 
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Design\PortalDesignTimer;
@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-final class PortalDesignPauseController
+final class DesignPauseController
 {
     public function __construct(
         private PortalSession $sessions,

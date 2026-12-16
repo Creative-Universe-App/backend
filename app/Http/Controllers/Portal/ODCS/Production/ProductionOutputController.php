@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\ODCS\Production;
 
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
-final class PortalProductionOutputController
+final class ProductionOutputController
 {
     public function __construct(private PortalSession $sessions) {}
 

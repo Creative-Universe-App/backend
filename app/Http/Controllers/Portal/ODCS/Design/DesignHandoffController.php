@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\ODCS\Design;
 
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Portal\PortalSession;
@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
-final class PortalDesignHandoffController
+final class DesignHandoffController
 {
     public function __construct(private PortalSession $sessions, private PortalDesignRequestAccess $access) {}
 
