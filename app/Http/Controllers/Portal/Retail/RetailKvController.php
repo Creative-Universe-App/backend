@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\Retail;
 
 use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Portal\PortalAccountAccess;
@@ -12,11 +12,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
-final class PortalRetailKvController
+final class RetailKvController
 {
     private const REPORT_PERMISSION = 'retail.performance.view';
 
-    public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts, private PortalRetailStoreController $stores, private PortalNotificationStore $notifications) {}
+    public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts, private RetailStoreController $stores, private PortalNotificationStore $notifications) {}
 
     public function index(Request $request): JsonResponse
     {

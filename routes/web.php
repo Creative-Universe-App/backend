@@ -21,9 +21,6 @@ use App\Http\Controllers\PortalPhotoMoodboardController;
 use App\Http\Controllers\PortalProductionAgendaController;
 use App\Http\Controllers\PortalProductionIntakeController;
 use App\Http\Controllers\PortalProductionOutputController;
-use App\Http\Controllers\PortalRetailKvController;
-use App\Http\Controllers\PortalRetailOpeningController;
-use App\Http\Controllers\PortalRetailStoreController;
 use App\Http\Controllers\PortalVideoPreproductionController;
 use App\Http\Middleware\RequireDevelopmentAdmin;
 use Illuminate\Support\Facades\Route;
@@ -294,45 +291,7 @@ Route::prefix('api/portal/odcs/production/requests')->middleware(RequireDevelopm
         Route::post('{production}/brief-acc', 'approveVideoBrief')->whereNumber('production');
     });
 
-Route::prefix('api/portal/retail')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalRetailStoreController::class)->group(function () {
-        Route::put('branding-access/{account}', 'access')->whereNumber('account');
-        Route::get('vendors', 'vendors');
-        Route::get('stores', 'index');
-        Route::post('stores', 'store');
-        Route::get('stores/{store}', 'show')->whereNumber('store');
-        Route::patch('stores/{store}', 'update')->whereNumber('store');
-        Route::get('stores/{store}/history', 'history')->whereNumber('store');
-    });
-
-Route::prefix('api/portal/retail')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalRetailOpeningController::class)->group(function () {
-        Route::get('timeline', 'timeline');
-        Route::get('stores/{store}/openings', 'index')->whereNumber('store');
-        Route::post('stores/{store}/openings', 'store')->whereNumber('store');
-        Route::patch('openings/{opening}', 'update')->whereNumber('opening');
-        Route::get('openings/{opening}/history', 'history')->whereNumber('opening');
-    });
-
-Route::prefix('api/portal/retail/tasks')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalRetailKvController::class)->group(function () {
-        Route::get('', 'index');
-        Route::post('', 'store');
-        Route::get('{task}', 'show')->whereNumber('task')->name('portal.retail.tasks.show');
-        Route::patch('{task}/people', 'people')->whereNumber('task');
-        Route::post('{task}/files', 'upload')->whereNumber('task');
-        Route::get('{task}/files/{file}', 'file')->whereNumber(['task', 'file']);
-        Route::post('{task}/status', 'status')->whereNumber('task');
-        Route::patch('{task}/deadline', 'deadline')->whereNumber('task');
-    });
-
-Route::prefix('api/portal/retail')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalRetailKvController::class)->group(function () {
-        Route::get('performance', 'performance');
-        Route::get('designers', 'designers');
-        Route::put('performance-access/{account}', 'reportAccess')->whereNumber('account');
-        Route::get('stores/{store}/tasks', 'storeTasks')->whereNumber('store');
-    });
+require __DIR__.'/portal/retail.php';
 
 // Fixture routes retain their separate testing-only gate.
 require __DIR__.'/fixtures/auth.php';

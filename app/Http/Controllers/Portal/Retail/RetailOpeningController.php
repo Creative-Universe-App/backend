@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\Retail;
 
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-final class PortalRetailOpeningController
+final class RetailOpeningController
 {
     private const OPENING_FIELDS = ['id', 'retail_store_id', 'status', 'scheduled', 'actual', 'revision'];
 
