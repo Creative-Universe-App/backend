@@ -16,7 +16,6 @@ use App\Http\Controllers\PortalDesignReplacementController;
 use App\Http\Controllers\PortalDesignRequestController;
 use App\Http\Controllers\PortalDesignSpecialController;
 use App\Http\Controllers\PortalDesignWorkController;
-use App\Http\Controllers\PortalLoginSupportController;
 use App\Http\Controllers\PortalNotificationController;
 use App\Http\Controllers\PortalOperationsController;
 use App\Http\Controllers\PortalPhotoMoodboardController;
@@ -26,7 +25,6 @@ use App\Http\Controllers\PortalProductionOutputController;
 use App\Http\Controllers\PortalRetailKvController;
 use App\Http\Controllers\PortalRetailOpeningController;
 use App\Http\Controllers\PortalRetailStoreController;
-use App\Http\Controllers\PortalSupportController;
 use App\Http\Controllers\PortalVideoPreproductionController;
 use App\Http\Middleware\RequireDevelopmentAdmin;
 use Illuminate\Support\Facades\Route;
@@ -114,32 +112,7 @@ Route::prefix('api/portal/account')->name('portal.account.')
         Route::get('history', 'history')->name('history');
     });
 
-Route::prefix('api/portal/support')->name('portal.support.')
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalLoginSupportController::class)->group(function () {
-        Route::post('login-tickets', 'store')->middleware('throttle:10,1,portal-login-support');
-        Route::get('login-queue', 'queue')->name('login-queue');
-        Route::get('login-queue/{reference}', 'show')->whereUuid('reference')->name('login-detail');
-        Route::post('login-queue/{reference}/{action}', 'update')->whereUuid('reference')
-            ->whereIn('action', ['assign', 'reopen', 'status', 'follow-up', 'request-handoff']);
-    });
-
-Route::prefix('api/portal/support/tickets')->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalSupportController::class)->group(function () {
-        Route::post('/', 'store');
-        Route::get('/', 'index');
-        Route::get('queue', 'queue');
-        Route::get('summary', 'summary');
-        Route::get('{ticket}', 'show')->whereNumber('ticket');
-        Route::get('{ticket}/attachment', 'attachment')->whereNumber('ticket');
-        Route::post('{ticket}/claim', 'claim')->whereNumber('ticket');
-        Route::patch('{ticket}/status', 'status')->whereNumber('ticket');
-        Route::post('{ticket}/assignment', 'assign')->whereNumber('ticket');
-        Route::post('{ticket}/handoff-request', 'requestHandoff')->whereNumber('ticket');
-    });
-
-Route::get('api/portal/support/guides', [PortalSupportController::class, 'guides'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal');
+require __DIR__.'/portal/support.php';
 
 Route::get('api/portal/dashboard/admin', [PortalOperationsController::class, 'adminDashboard'])
     ->middleware(RequireDevelopmentAdmin::class.':app.development_portal');

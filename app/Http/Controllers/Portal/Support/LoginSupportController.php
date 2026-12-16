@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\Support;
 
 use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Portal\PortalAccountAccess;
@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-final class PortalLoginSupportController
+final class LoginSupportController
 {
     private const ACTIVE = ['in_progress', 'waiting_for_information'];
 

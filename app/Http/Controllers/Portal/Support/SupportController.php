@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\Support;
 
 use App\Services\Messages\PortalMessageAccess;
 use App\Services\Notifications\PortalNotificationStore;
@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 
-final class PortalSupportController
+final class SupportController
 {
     public function __construct(private PortalSession $sessions, private PortalNotificationStore $notifications) {}
 

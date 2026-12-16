@@ -17,6 +17,8 @@ app/Http/Controllers/Fixtures/Support/SupportController.php
 app/Http/Controllers/Portal/Forms/FormDraftController.php
 app/Http/Controllers/Portal/Forms/FormResponseController.php
 app/Http/Controllers/Portal/Messages/MessageController.php
+app/Http/Controllers/Portal/Support/LoginSupportController.php
+app/Http/Controllers/Portal/Support/SupportController.php
 app/Services/Fixtures/Forms/FormDefinition.php
 docs/architecture.md
 docs/naming.md
@@ -33,4 +35,5 @@ routes/fixtures/retail.php
 routes/fixtures/support.php
 routes/portal/forms.php
 routes/portal/messages.php
+routes/portal/support.php
 tests/Feature/Fixtures/Forms/FormTest.php
