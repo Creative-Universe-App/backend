@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
-final class ProductionIntakeController
+final class ProductionRequestController
 {
     public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts) {}
 

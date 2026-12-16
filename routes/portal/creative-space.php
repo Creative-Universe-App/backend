@@ -2,7 +2,7 @@
 
 use App\Http\Controllers\Portal\CreativeSpace\CreativeAssessmentController;
 use App\Http\Controllers\Portal\CreativeSpace\CreativeReportController;
-use App\Http\Controllers\Portal\CreativeSpace\CreativeSpaceController;
+use App\Http\Controllers\Portal\CreativeSpace\MemberProfileController;
 use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
@@ -23,7 +23,7 @@ Route::prefix('api/portal/creative-space/assessments/{member}/{period}')->where(
     });
 
 Route::prefix('api/portal/creative-space')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
-    ->controller(CreativeSpaceController::class)->group(function () {
+    ->controller(MemberProfileController::class)->group(function () {
         Route::get('directory', 'index');
         Route::get('showcase/{member}', 'showcase')->whereNumber('member');
         Route::get('showcase/{member}/photo', 'photo')->whereNumber('member');

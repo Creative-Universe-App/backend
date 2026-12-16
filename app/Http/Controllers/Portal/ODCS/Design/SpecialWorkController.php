@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
-final class DesignSpecialController
+final class SpecialWorkController
 {
     public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts) {}
 

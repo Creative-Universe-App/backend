@@ -141,6 +141,8 @@ Operasi internal Design memakai `projectWorkSlots()` untuk proyeksi slot dan `li
 
 `RequireLocalDevelopmentProfile` memeriksa profil loopback dan driver sesi, dengan daftar route terbatas untuk MySQL development. `LocalPortalAccounts` mengenali identitas lokal `dev-portal:`, sementara `DeviceSessionRegistry` mengelola sesi perangkat untuk profil yang memakainya.
 
+Portal dan Fixtures masing-masing punya `LoginTicketController` untuk tiket login dan `MemberProfileController` untuk profil anggota Creative Space. Di Portal, `ProductionRequestController` menangani pengajuan produksi dan `SpecialWorkController` menangani pekerjaan khusus Design.
+
 Ikuti route profil ke controller pada folder profil dan domain terkait. Cari operasi bisnis yang dipakai bersama di [app/Services](app/Services/) dan regresinya di [tests/Feature](tests/Feature/). Untuk contoh alur, lihat [akses KV Retail](app/Services/Retail/RetailKvAccess.php), [tujuan notifikasi](app/Services/Notifications/NotificationDestination.php), dan [mulai kerja Design](app/Services/Design/StartDesignWork.php).
 
 - [Backend Architecture Standard](docs/architecture.md) · Acuan organisasi layer, domain, dependency, route, data, dan test.

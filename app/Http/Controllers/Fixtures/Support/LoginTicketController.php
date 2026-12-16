@@ -8,7 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-final class LoginSupportController
+final class LoginTicketController
 {
     public function __construct(private PortalPrincipal $principal) {}
 

@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Fixtures\Support\LoginSupportController;
+use App\Http\Controllers\Fixtures\Support\LoginTicketController;
 use App\Http\Controllers\Fixtures\Support\OperationsController;
 use App\Http\Controllers\Fixtures\Support\SupportController;
 use App\Http\Middleware\RequireLocalPortalFixture;
@@ -18,7 +18,7 @@ Route::prefix('api/support')->middleware(RequireLocalPortalFixture::class)
     });
 
 Route::prefix('api/support')->middleware(RequireLocalPortalFixture::class)
-    ->controller(LoginSupportController::class)->group(function () {
+    ->controller(LoginTicketController::class)->group(function () {
         Route::post('login-tickets', 'store')->middleware('throttle:10,1');
         Route::get('login-queue', 'queue');
         Route::get('login-queue/{reference}', 'show')->whereUuid('reference');

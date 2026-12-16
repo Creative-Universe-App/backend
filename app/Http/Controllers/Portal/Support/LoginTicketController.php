@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-final class LoginSupportController
+final class LoginTicketController
 {
     private const ACTIVE = ['in_progress', 'waiting_for_information'];
 

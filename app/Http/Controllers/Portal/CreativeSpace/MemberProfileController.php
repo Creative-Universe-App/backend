@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-final class CreativeSpaceController
+final class MemberProfileController
 {
     private const CREATIVE_ROLES = [...PortalSession::CREATIVE_LEADERS, ...PortalSession::CREATIVE_AGENTS];
 

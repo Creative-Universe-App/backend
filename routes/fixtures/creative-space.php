@@ -1,7 +1,7 @@
 <?php
 
 use App\Http\Controllers\Fixtures\CreativeSpace\AssessmentController;
-use App\Http\Controllers\Fixtures\CreativeSpace\CreativeSpaceController;
+use App\Http\Controllers\Fixtures\CreativeSpace\MemberProfileController;
 use App\Http\Middleware\RequireLocalPortalFixture;
 use Illuminate\Support\Facades\Route;
 
@@ -16,7 +16,7 @@ Route::prefix('api/creative-space')->middleware(RequireLocalPortalFixture::class
     });
 
 Route::prefix('api/creative-space')->middleware(RequireLocalPortalFixture::class)
-    ->controller(CreativeSpaceController::class)->group(function () {
+    ->controller(MemberProfileController::class)->group(function () {
         Route::get('directory', 'index');
         Route::get('showcase/{member}', 'showcase')->whereNumber('member');
         Route::get('showcase/{member}/photo', 'photo')->whereNumber('member')->name('fixture.creative-space.photo');

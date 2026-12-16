@@ -1,13 +1,13 @@
 <?php
 
-use App\Http\Controllers\Portal\Support\LoginSupportController;
+use App\Http\Controllers\Portal\Support\LoginTicketController;
 use App\Http\Controllers\Portal\Support\SupportController;
 use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/portal/support')->name('portal.support.')
     ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
-    ->controller(LoginSupportController::class)->group(function () {
+    ->controller(LoginTicketController::class)->group(function () {
         Route::post('login-tickets', 'store')->middleware('throttle:10,1,portal-login-support');
         Route::get('login-queue', 'queue')->name('login-queue');
         Route::get('login-queue/{reference}', 'show')->whereUuid('reference')->name('login-detail');

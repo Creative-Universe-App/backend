@@ -6,8 +6,8 @@ use App\Http\Controllers\Portal\ODCS\Design\DesignHandoffController;
 use App\Http\Controllers\Portal\ODCS\Design\DesignPauseController;
 use App\Http\Controllers\Portal\ODCS\Design\DesignReplacementController;
 use App\Http\Controllers\Portal\ODCS\Design\DesignRequestController;
-use App\Http\Controllers\Portal\ODCS\Design\DesignSpecialController;
 use App\Http\Controllers\Portal\ODCS\Design\DesignWorkController;
+use App\Http\Controllers\Portal\ODCS\Design\SpecialWorkController;
 use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
@@ -54,7 +54,7 @@ Route::prefix('api/portal/odcs/design/requests/{design}')->where(['design' => '[
 
 Route::prefix('api/portal/odcs/design/special')->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->where(['project' => '[0-9]+', 'milestone' => '[0-9]+', 'account' => '[0-9]+', 'category' => '[a-z0-9-]+'])
-    ->controller(DesignSpecialController::class)->group(function () {
+    ->controller(SpecialWorkController::class)->group(function () {
         Route::post('/', 'store');
         Route::match(['put', 'delete'], 'external-categories/{category}/{account}', 'grant');
         Route::get('{project}', 'show');
