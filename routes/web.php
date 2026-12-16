@@ -545,4 +545,4 @@ Route::prefix('api/creative-space')->middleware(RequireLocalPortalFixture::class
     });
 
 require __DIR__.'/retail.php';
-require __DIR__.'/fixture-forms.php';
+require __DIR__.'/fixtures/forms.php';

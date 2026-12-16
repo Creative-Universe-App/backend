@@ -1,10 +1,10 @@
 <?php
 
-use App\Http\Controllers\FixtureFormController;
+use App\Http\Controllers\Fixtures\Forms\FormController;
 use App\Http\Middleware\RequireLocalPortalFixture;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('api/forms')->middleware(RequireLocalPortalFixture::class)->controller(FixtureFormController::class)->group(function () {
+Route::prefix('api/forms')->middleware(RequireLocalPortalFixture::class)->controller(FormController::class)->group(function () {
     Route::post('/', 'store');
     Route::get('{form}/preview', 'previewDefinition')->whereNumber('form');
     Route::post('{form}/preview', 'preview')->whereNumber('form');

@@ -1,16 +1,16 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Fixtures\Forms;
 
-use App\Services\FixtureFormDefinition;
+use App\Services\Fixtures\Forms\FormDefinition;
 use App\Services\FixturePortalPrincipal;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-final class FixtureFormController
+final class FormController
 {
-    public function __construct(private FixturePortalPrincipal $principal, private FixtureFormDefinition $definitions) {}
+    public function __construct(private FixturePortalPrincipal $principal, private FormDefinition $definitions) {}
 
     public function store(Request $request)
     {

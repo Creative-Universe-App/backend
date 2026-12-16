@@ -1,12 +1,12 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Feature\Fixtures\Forms;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-class FixtureFormTest extends TestCase
+class FormTest extends TestCase
 {
     use RefreshDatabase;
 

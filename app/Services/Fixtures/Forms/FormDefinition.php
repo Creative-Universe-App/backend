@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Fixtures\Forms;
 
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
-final class FixtureFormDefinition
+final class FormDefinition
 {
     public function read(Request $request): array
     {
