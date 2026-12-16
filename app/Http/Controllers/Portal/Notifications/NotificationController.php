@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\Notifications;
 
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Messages\PortalMessageAccess;
@@ -15,7 +15,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
 
-final class PortalNotificationController
+final class NotificationController
 {
     public function __construct(
         private PortalSession $sessions,

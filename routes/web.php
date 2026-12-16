@@ -16,7 +16,6 @@ use App\Http\Controllers\PortalDesignReplacementController;
 use App\Http\Controllers\PortalDesignRequestController;
 use App\Http\Controllers\PortalDesignSpecialController;
 use App\Http\Controllers\PortalDesignWorkController;
-use App\Http\Controllers\PortalNotificationController;
 use App\Http\Controllers\PortalOperationsController;
 use App\Http\Controllers\PortalPhotoMoodboardController;
 use App\Http\Controllers\PortalProductionAgendaController;
@@ -129,15 +128,7 @@ Route::get('api/portal/operations/activity', [PortalOperationsController::class,
 Route::match(['get', 'post'], 'api/portal/operations/database-health', [PortalOperationsController::class, 'health'])
     ->middleware(RequireDevelopmentAdmin::class.':app.development_portal');
 
-Route::prefix('api/portal/notifications')->name('portal.notifications.')
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
-    ->controller(PortalNotificationController::class)->group(function () {
-        Route::get('/', 'index')->name('index');
-        Route::post('read-all', 'readAll');
-        Route::post('broadcast-auth', 'authorizeChannel');
-        Route::post('{notification}/read', 'read')->whereNumber('notification');
-        Route::post('{notification}/open', 'open')->whereNumber('notification');
-    });
+require __DIR__.'/portal/notifications.php';
 
 require __DIR__.'/portal/messages.php';
 

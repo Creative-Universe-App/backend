@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Http\Controllers\PortalNotificationController;
+use App\Http\Controllers\Portal\Notifications\NotificationController;
 use App\Models\User;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\DevelopmentAdminIdentity;
@@ -229,7 +229,7 @@ final class PortalSessionController
         if (isset($target['target_type'])) {
             $id = (int) $target['target_id'];
             $destination = match ($target['target_type']) {
-                'notification' => app(PortalNotificationController::class)->resumeDestination($current, $id),
+                'notification' => app(NotificationController::class)->resumeDestination($current, $id),
                 'conversation' => app(PortalMessageAccess::class)->canRead($current, $id)
                     ? route('portal.messages.history', ['conversation' => $id], false) : null,
                 'design_request' => app(PortalDesignRequestAccess::class)->visible($current)->where('requests.id', $id)->exists()
