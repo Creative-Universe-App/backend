@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Services\Development\DevelopmentProfile;
 use App\Services\DevelopmentAdminIdentity;
 use App\Services\DevelopmentPortalAccounts;
 use App\Services\Notifications\PortalNotificationDelivery;
@@ -14,7 +14,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Artisan::command('dev:provision-admin {username}', function (DevelopmentAdminIdentity $identities) {
-    if (! RequireDevelopmentAdmin::enabled() && ! RequireDevelopmentAdmin::mysqlPortalLoginEnabled()) {
+    if (! DevelopmentProfile::sqliteAdminEnabled() && ! DevelopmentProfile::mysqlPortalLoginEnabled()) {
         $this->error('Development Admin provisioning is disabled.');
 
         return 1;
@@ -73,7 +73,7 @@ Artisan::command('dev:provision-portal-accounts', function (DevelopmentPortalAcc
 })->purpose('Provision five synthetic accounts for the local development Portal');
 
 Artisan::command('dev:recover-last-admin {id}', function (DevelopmentAdminIdentity $identities) {
-    if (! RequireDevelopmentAdmin::enabled() || config('app.development_password_change') !== true || app()->isDownForMaintenance()) {
+    if (! DevelopmentProfile::sqliteAdminEnabled() || config('app.development_password_change') !== true || app()->isDownForMaintenance()) {
         $this->error('Development Admin recovery is disabled.');
 
         return 1;
@@ -121,7 +121,7 @@ Schedule::command('portal:deliver-notification-signals')->everyMinute()->without
     ->when(PortalNotificationDelivery::enabled(...));
 
 Artisan::command('portal:check-database', function (PortalDatabaseHealth $health) {
-    if (! RequireDevelopmentAdmin::enabled() || config('app.development_portal') !== true) {
+    if (! DevelopmentProfile::sqliteAdminEnabled() || config('app.development_portal') !== true) {
         $this->error('Portal development health checks are disabled.');
 
         return 1;
@@ -133,4 +133,4 @@ Artisan::command('portal:check-database', function (PortalDatabaseHealth $health
 })->purpose('Check the database only in opted-in Portal development');
 
 Schedule::command('portal:check-database')->everyFiveMinutes()->withoutOverlapping()
-    ->when(fn () => RequireDevelopmentAdmin::enabled() && config('app.development_portal') === true);
+    ->when(fn () => DevelopmentProfile::sqliteAdminEnabled() && config('app.development_portal') === true);

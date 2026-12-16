@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Portal\Auth;
 
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Services\Development\DevelopmentProfile;
 use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalNameCorrection;
@@ -151,7 +151,7 @@ final class OnboardingController
 
     private function applications(): Builder
     {
-        return $this->access->pendingCreativeApplications(RequireDevelopmentAdmin::mysqlPortalLoginEnabled());
+        return $this->access->pendingCreativeApplications(DevelopmentProfile::mysqlPortalLoginEnabled());
     }
 
     private function rejectFirstApplication(int $candidate): void
