@@ -1,3 +1,4 @@
+app/Http/Controllers/Development/Admin/AdminController.php
 app/Http/Controllers/Fixtures/Auth/DoranLoginController.php
 app/Http/Controllers/Fixtures/Auth/LocalPortalSessionController.php
 app/Http/Controllers/Fixtures/Auth/OnboardingController.php
@@ -14,6 +15,10 @@ app/Http/Controllers/Fixtures/Retail/RetailController.php
 app/Http/Controllers/Fixtures/Support/LoginSupportController.php
 app/Http/Controllers/Fixtures/Support/OperationsController.php
 app/Http/Controllers/Fixtures/Support/SupportController.php
+app/Http/Controllers/Portal/Account/AccountController.php
+app/Http/Controllers/Portal/Account/AccountLifecycleController.php
+app/Http/Controllers/Portal/Auth/OnboardingController.php
+app/Http/Controllers/Portal/Auth/SessionController.php
 app/Http/Controllers/Portal/CreativeSpace/CreativeAssessmentController.php
 app/Http/Controllers/Portal/CreativeSpace/CreativeReportController.php
 app/Http/Controllers/Portal/CreativeSpace/CreativeSpaceController.php
@@ -34,6 +39,7 @@ app/Http/Controllers/Portal/ODCS/Production/ProductionAgendaController.php
 app/Http/Controllers/Portal/ODCS/Production/ProductionIntakeController.php
 app/Http/Controllers/Portal/ODCS/Production/ProductionOutputController.php
 app/Http/Controllers/Portal/ODCS/Video/VideoPreproductionController.php
+app/Http/Controllers/Portal/Operations/OperationsController.php
 app/Http/Controllers/Portal/Retail/RetailKvController.php
 app/Http/Controllers/Portal/Retail/RetailOpeningController.php
 app/Http/Controllers/Portal/Retail/RetailStoreController.php
@@ -43,6 +49,7 @@ app/Services/Fixtures/Forms/FormDefinition.php
 docs/architecture.md
 docs/naming.md
 docs/rename.md
+routes/development/admin.php
 routes/fixtures/auth.php
 routes/fixtures/communication.php
 routes/fixtures/creative-space.php
@@ -53,6 +60,8 @@ routes/fixtures/odcs/production.php
 routes/fixtures/odcs/video.php
 routes/fixtures/retail.php
 routes/fixtures/support.php
+routes/portal/account.php
+routes/portal/auth.php
 routes/portal/creative-space.php
 routes/portal/forms.php
 routes/portal/messages.php
@@ -61,6 +70,7 @@ routes/portal/odcs/design.php
 routes/portal/odcs/photo.php
 routes/portal/odcs/production.php
 routes/portal/odcs/video.php
+routes/portal/operations.php
 routes/portal/retail.php
 routes/portal/support.php
 tests/Feature/Fixtures/Forms/FormTest.php

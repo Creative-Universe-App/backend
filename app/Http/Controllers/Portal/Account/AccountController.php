@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Auth;
+namespace App\Http\Controllers\Portal\Account;
 
 use App\Services\DevelopmentAdminIdentity;
 use App\Services\Portal\PortalNameCorrection;
@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-final class PortalAccountController
+final class AccountController
 {
     public function __construct(private PortalSession $sessions, private PortalDeviceSessions $devices, private PortalProfilePhoto $photos, private PortalNameCorrection $names) {}
 

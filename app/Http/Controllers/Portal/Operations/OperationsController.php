@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Portal\Operations;
 
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Portal\PortalAccountAccess;
@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
-final class PortalOperationsController
+final class OperationsController
 {
     public function __construct(private PortalSession $sessions) {}
 

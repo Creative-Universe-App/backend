@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Auth;
+namespace App\Http\Controllers\Portal\Auth;
 
 use App\Http\Controllers\Portal\Notifications\NotificationController;
 use App\Models\User;
@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use PDOException;
 
-final class PortalSessionController
+final class SessionController
 {
     public function __construct(
         private DevelopmentAdminIdentity $localIdentities,

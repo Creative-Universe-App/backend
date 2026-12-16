@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use App\Http\Controllers\Auth\PortalSessionController;
+use App\Http\Controllers\Portal\Auth\SessionController;
 use App\Services\Doran\DevelopmentDoranLogin;
 use App\Services\Doran\DoranLoginPort;
 use App\Services\Doran\HttpDoranLogin;
@@ -17,7 +17,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(DoranLoginPort::class, SyntheticDoranLogin::class);
-        $this->app->when(PortalSessionController::class)
+        $this->app->when(SessionController::class)
             ->needs(DoranLoginPort::class)
             ->give(fn ($app) => $app->make(
                 config('app.development_mysql_login') === true || filled(config('app.doran_api_subject_field'))

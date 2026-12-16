@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Auth;
+namespace App\Http\Controllers\Portal\Auth;
 
 use App\Http\Middleware\RequireDevelopmentAdmin;
 use App\Services\Notifications\PortalNotificationStore;
@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-final class PortalOnboardingController
+final class OnboardingController
 {
     public function __construct(
         private PortalSession $sessions,

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Auth;
+namespace App\Http\Controllers\Development\Admin;
 
 use App\Models\User;
 use App\Services\DevelopmentAdminIdentity;
@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-class DevelopmentAdminController
+class AdminController
 {
     private const TOKEN = 'development_admin_device_token';
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Auth;
+namespace App\Http\Controllers\Portal\Account;
 
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Notifications\PortalNotificationStore;
@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-final class PortalAccountLifecycleController
+final class AccountLifecycleController
 {
     public function __construct(private PortalSession $sessions, private PortalAccountAccess $access, private PortalDeviceSessions $devices, private PortalNotificationStore $notifications) {}
 
