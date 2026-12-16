@@ -18,6 +18,10 @@ Untuk tugas lintas repo, baca instruksi repo lokal yang terkait. [Instruksi fron
 
 Gunakan kemampuan Laravel dan pola layanan serta tes yang sudah ada. Letakkan otorisasi pada jalur server dan pertahankan batas profil serta middleware yang disetujui. Periksa akses per aksi/objek dan kompatibilitas data lama sesuai dampak. Gunakan data sintetis atau fixture yang berizin untuk pengujian lokal.
 
+## Standar arsitektur
+
+Ikuti [Backend Architecture Standard](docs/architecture.md) untuk organisasi layer, domain, dependency, route, data, dan test. Terapkan sesuai lingkup tugas; contoh taksonomi bukan izin reorganisasi massal.
+
 ## Penamaan file
 
 Ikuti [Backend Naming Standard](docs/naming.md) sebagai acuan penamaan semantik untuk folder, file, simbol PHP, method, route, dan identifier data. Terapkan sesuai lingkup tugas tanpa mengubah kontrak eksternal.
