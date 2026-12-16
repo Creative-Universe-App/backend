@@ -60,7 +60,9 @@ database di luar Git dan snapshot environment bersama.
 `CU_DEVELOPMENT_PORTAL=true` serta `CU_DEVELOPMENT_MYSQL_LOGIN=true` di `.env`.
 Profil ini memerlukan MySQL loopback, `APP_KEY`, dan sesi database pada koneksi
 MySQL. Opt-in MySQL berlaku untuk CSRF, login, pemeriksaan sesi, logout, onboarding,
-dan API persetujuan Creative yang tetap memeriksa izin reviewer. Onboarding memakai
+API persetujuan Creative yang tetap memeriksa izin reviewer, dan pengaturan akun
+sendiri (`/api/portal/account`). Perubahan sandi Admin lokal yang diprovisi
+tetap memerlukan `CU_DEVELOPMENT_PASSWORD_CHANGE=true`. Onboarding memakai
 katalog departemen aktif. Untuk database development dengan katalog sintetis,
 jalankan `php artisan db:seed --class=DevelopmentDepartmentSeeder`. Route development
 lainnya tetap memakai profil SQLite. Untuk admin lokal yang berwenang,

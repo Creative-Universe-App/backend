@@ -30,10 +30,12 @@ class RequireDevelopmentAdmin
 
     public function handle(Request $request, Closure $next, ?string $feature = null): Response
     {
-        $mysqlPortal = $feature === 'app.development_portal'
-            && $request->routeIs('portal.csrf', 'portal.login', 'portal.logout', 'portal.session',
-                'portal.onboarding', 'portal.onboarding.submit', 'portal.creative-approvals', 'portal.creative-approvals.*')
-            && self::mysqlPortalLoginEnabled();
+        $mysqlPortal = self::mysqlPortalLoginEnabled() && match ($feature) {
+            'app.development_portal' => $request->routeIs('portal.csrf', 'portal.login', 'portal.logout', 'portal.session',
+                'portal.onboarding', 'portal.onboarding.submit', 'portal.creative-approvals', 'portal.creative-approvals.*', 'portal.account.*'),
+            'app.development_password_change' => $request->routeIs('portal.account.password'),
+            default => false,
+        };
 
         // Require a direct loopback connection, not an address claimed by a proxy.
         abort_unless((self::enabled() || $mysqlPortal)

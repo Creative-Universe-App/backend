@@ -36,11 +36,11 @@ final class PortalAccountController
     {
         $this->sessions->transaction($request, function (array $current) use ($request): void {
             $this->fullAccess($current);
-            $file = $request->validate(['photo' => ['required', 'file', 'mimes:jpg,jpeg,png']])['photo'];
+            $file = $request->validate(['photo' => ['required', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp']])['photo'];
             $bytes = file_get_contents($file->getRealPath());
             abort_if($bytes === false || $bytes === '', 422);
             $mime = $file->getMimeType();
-            abort_unless(in_array($mime, ['image/jpeg', 'image/png'], true), 422);
+            abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true), 422);
             DB::table('portal_profile_photos')->updateOrInsert(['user_id' => $current['user']->id], [
                 'mime_type' => $mime, 'encoded_contents' => base64_encode($bytes),
                 'content_hash' => hash('sha256', $bytes), 'updated_at' => now(),
@@ -216,8 +216,9 @@ final class PortalAccountController
     public function history(Request $request): JsonResponse
     {
         $current = $this->fullAccess($this->sessions->current($request));
-        $events = DB::table('auth_audit_events')->where('user_id', $current['user']->id)->orderByDesc('id')
-            ->paginate(25, ['reason_code', 'provider', 'created_at']);
+        $events = DB::table('auth_audit_events')->where('user_id', $current['user']->id)
+            ->when($request->query('type') === 'sign-in', fn ($query) => $query->where('reason_code', 'signed_in'))
+            ->orderByDesc('id')->paginate(25, ['id', 'reason_code', 'provider', 'created_at']);
 
         return response()->json($events);
     }
@@ -233,12 +234,15 @@ final class PortalAccountController
     {
         $id = $current['user']->id;
         $profile = DB::table('users')->leftJoin('departments', 'departments.id', '=', 'users.department_id')
-            ->where('users.id', $id)->first(['users.id', 'users.name', 'users.email', 'users.whatsapp_number', 'departments.code as department_code']);
+            ->where('users.id', $id)->first(['users.id', 'users.name', 'users.email', 'users.whatsapp_number',
+                'departments.code as department_code', 'departments.name as department_name']);
         abort_if($profile === null, 401);
         $username = DB::table('auth_identities')->where(['user_id' => $id, 'provider' => $current['provider']])->value('username');
 
         return (array) $profile + [
-            'username' => $username, 'role' => $current['role'],
+            'username' => $username, 'role' => $current['role'], 'provider' => $current['provider'],
+            'can_change_password' => $current['role'] === 'admin' && $current['provider'] === 'local'
+                && config('app.development_password_change') === true && app(DevelopmentAdminIdentity::class)->canChangePassword($id),
             'photo_url' => DB::table('portal_profile_photos')->where('user_id', $id)->exists()
                 ? url('/api/portal/account/photo') : null,
         ];

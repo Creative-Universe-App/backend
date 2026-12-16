@@ -110,25 +110,25 @@ Route::prefix('api/portal/accounts/{account}')->where(['account' => '[0-9]+'])
     });
 
 Route::patch('api/portal/account/department', [PortalAccountLifecycleController::class, 'transferOwn'])
-    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal');
+    ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')->name('portal.account.department');
 
 Route::prefix('api/portal/account')->name('portal.account.')
     ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
     ->controller(PortalAccountController::class)->group(function () {
-        Route::get('photo', 'photo');
-        Route::post('photo', 'replacePhoto');
-        Route::delete('photo', 'removePhoto');
+        Route::get('photo', 'photo')->name('photo');
+        Route::post('photo', 'replacePhoto')->name('photo.replace');
+        Route::delete('photo', 'removePhoto')->name('photo.remove');
         Route::get('/', 'profile')->name('profile');
-        Route::patch('/', 'updateProfile');
-        Route::post('password', 'changePassword')
+        Route::patch('/', 'updateProfile')->name('profile.update');
+        Route::post('password', 'changePassword')->name('password')
             ->middleware([RequireDevelopmentAdmin::class.':app.development_password_change', 'throttle:5,1,portal-password']);
-        Route::get('preferences', 'preferences');
-        Route::get('departments', 'departments');
-        Route::put('preferences', 'savePreferences');
-        Route::get('devices', 'devices');
-        Route::delete('devices/{device}', 'revokeDevice')->whereNumber('device');
-        Route::post('logout-all', 'logoutAll');
-        Route::get('history', 'history');
+        Route::get('preferences', 'preferences')->name('preferences');
+        Route::get('departments', 'departments')->name('departments');
+        Route::put('preferences', 'savePreferences')->name('preferences.save');
+        Route::get('devices', 'devices')->name('devices');
+        Route::delete('devices/{device}', 'revokeDevice')->whereNumber('device')->name('devices.revoke');
+        Route::post('logout-all', 'logoutAll')->name('logout-all');
+        Route::get('history', 'history')->name('history');
     });
 
 Route::prefix('api/portal/support')->name('portal.support.')

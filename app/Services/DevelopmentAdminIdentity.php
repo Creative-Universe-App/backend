@@ -125,6 +125,11 @@ class DevelopmentAdminIdentity
         }, 3);
     }
 
+    public function canChangePassword(int $user): bool
+    {
+        return $this->soleDevelopmentIdentity($user) !== null;
+    }
+
     private function soleDevelopmentIdentity(int $user): ?object
     {
         $identities = DB::table('auth_identities')->where('user_id', $user)->limit(2)->get();
