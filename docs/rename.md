@@ -46,6 +46,7 @@ app/Http/Controllers/Portal/Retail/RetailStoreController.php
 app/Http/Controllers/Portal/Support/LoginSupportController.php
 app/Http/Controllers/Portal/Support/SupportController.php
 app/Services/Fixtures/Forms/FormDefinition.php
+app/Services/Notifications/NotificationDestination.php
 app/Services/Retail/RetailKvAccess.php
 docs/architecture.md
 docs/naming.md

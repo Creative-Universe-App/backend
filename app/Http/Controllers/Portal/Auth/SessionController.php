@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Portal\Auth;
 
-use App\Http\Controllers\Portal\Notifications\NotificationController;
 use App\Models\User;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\DevelopmentAdminIdentity;
@@ -10,6 +9,7 @@ use App\Services\DevelopmentPortalAccounts;
 use App\Services\Doran\DoranAccounts;
 use App\Services\Doran\DoranLoginPort;
 use App\Services\Messages\PortalMessageAccess;
+use App\Services\Notifications\NotificationDestination;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
 use App\Services\PortalDeviceSessions;
@@ -31,6 +31,7 @@ final class SessionController
         private PortalDeviceSessions $devices,
         private PortalSession $sessions,
         private PortalAccountAccess $access,
+        private NotificationDestination $notificationDestinations,
     ) {}
 
     public function csrf(): Response
@@ -229,7 +230,7 @@ final class SessionController
         if (isset($target['target_type'])) {
             $id = (int) $target['target_id'];
             $destination = match ($target['target_type']) {
-                'notification' => app(NotificationController::class)->resumeDestination($current, $id),
+                'notification' => $this->notificationDestinations->forNotification($current, $id),
                 'conversation' => app(PortalMessageAccess::class)->canRead($current, $id)
                     ? route('portal.messages.history', ['conversation' => $id], false) : null,
                 'design_request' => app(PortalDesignRequestAccess::class)->visible($current)->where('requests.id', $id)->exists()
