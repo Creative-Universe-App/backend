@@ -20,6 +20,8 @@ Gunakan kemampuan Laravel dan pola layanan serta tes yang sudah ada. Letakkan ot
 
 ## Penamaan file
 
+Ikuti [Backend Naming Standard](docs/naming.md) sebagai acuan penamaan semantik untuk folder, file, simbol PHP, method, route, dan identifier data. Terapkan sesuai lingkup tugas tanpa mengubah kontrak eksternal.
+
 - Gunakan nama file yang semantik, tepat sasaran, dan singkat. Nama harus mencerminkan tanggung jawab file dan mengikuti konvensi Laravel serta PHP yang berlaku.
 - Pertahankan nama dan path asli file bawaan Laravel, termasuk file bawaan yang isinya sudah disesuaikan untuk proyek ini. Pertahankan juga nama dan path yang diwajibkan oleh Laravel.
 - Saat tugas menyentuh file lama yang namanya belum memenuhi aturan ini, rapikan namanya sebelum mengedit isinya. Perbarui referensi yang terdampak dalam perubahan yang sama. Terapkan aturan ini sejak awal saat membuat file baru.
