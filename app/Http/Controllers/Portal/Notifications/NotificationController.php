@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Portal\Notifications;
 
+use App\Http\Controllers\Portal\Retail\RetailKvController;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Messages\PortalMessageAccess;
 use App\Services\Notifications\PortalNotificationDelivery;
