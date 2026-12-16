@@ -59,7 +59,10 @@ database di luar Git dan snapshot environment bersama.
 **Login Portal dengan MySQL lokal.** Jalankan Laravel pada loopback dan setel
 `CU_DEVELOPMENT_PORTAL=true` serta `CU_DEVELOPMENT_MYSQL_LOGIN=true` di `.env`.
 Profil ini memerlukan MySQL loopback, `APP_KEY`, dan sesi database pada koneksi
-MySQL. Opt-in MySQL berlaku untuk CSRF, login, pemeriksaan sesi, dan logout Portal. Route development
+MySQL. Opt-in MySQL berlaku untuk CSRF, login, pemeriksaan sesi, logout, onboarding,
+dan API persetujuan Creative yang tetap memeriksa izin reviewer. Onboarding memakai
+katalog departemen aktif. Untuk database development dengan katalog sintetis,
+jalankan `php artisan db:seed --class=DevelopmentDepartmentSeeder`. Route development
 lainnya tetap memakai profil SQLite. Untuk admin lokal yang berwenang,
 jalankan `php artisan dev:provision-admin nama-admin` dari backend. Masukkan
 kata sandi saat diminta. Form Portal memilih akun lokal berdasarkan username
@@ -85,11 +88,14 @@ Setel `DORAN_API_SUBJECT_FIELD` ke path JSON ID akun permanen yang dikonfirmasi
 pemilik API. Profil MySQL selalu memilih adapter HTTP dan mengembalikan
 `doran_unavailable` jika konfigurasi Doran belum lengkap. Profil SQLite
 development masih dapat memakai adapter sintetis. Format request mengikuti
-kode legacy, yang mengirim key dalam query dan body. Perlakukan URL request
+kode legacy, yang mengirim key dalam query dan body form URL-encoded. Perlakukan URL request
 lengkap sebagai rahasia pada log dan tracing.
 
 Uji lokal historis memakai `DORAN_API_SUBJECT_FIELD=id`. Konfirmasi bahwa ID
 tersebut stabil dan unik sebelum menggunakan pemetaan ini di produksi.
+Setel `DORAN_API_NAME_FIELD` ke path JSON nama lengkap yang dikonfirmasi pemilik
+API. Nama dipakai untuk mengisi formulir onboarding jika profil Portal belum
+memiliki nama. Konfigurasi ini opsional dan nama yang sudah tersimpan tetap dipakai.
 
 **Validasi dan pemulihan.** Tes memakai SQLite in-memory dari
 [phpunit.xml](phpunit.xml). Jalankan dari shell tanpa override profil server.

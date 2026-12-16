@@ -78,10 +78,10 @@ Route::prefix('api/portal')->name('portal.')
     ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
     ->controller(PortalOnboardingController::class)->group(function () {
         Route::get('onboarding', 'status')->name('onboarding');
-        Route::post('onboarding', 'submit');
+        Route::post('onboarding', 'submit')->name('onboarding.submit');
         Route::get('creative-approvals', 'index')->name('creative-approvals');
-        Route::get('creative-approvals/{candidate}', 'show')->whereNumber('candidate');
-        Route::post('creative-approvals/{candidate}/decision', 'decision')->whereNumber('candidate');
+        Route::get('creative-approvals/{candidate}', 'show')->whereNumber('candidate')->name('creative-approvals.show');
+        Route::post('creative-approvals/{candidate}/decision', 'decision')->whereNumber('candidate')->name('creative-approvals.decision');
     });
 
 Route::get('api/portal/accounts', [PortalAccountLifecycleController::class, 'index'])

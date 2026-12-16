@@ -30,15 +30,16 @@ class RequireDevelopmentAdmin
 
     public function handle(Request $request, Closure $next, ?string $feature = null): Response
     {
-        $mysqlLogin = $feature === 'app.development_portal'
-            && $request->routeIs('portal.csrf', 'portal.login', 'portal.logout', 'portal.session')
+        $mysqlPortal = $feature === 'app.development_portal'
+            && $request->routeIs('portal.csrf', 'portal.login', 'portal.logout', 'portal.session',
+                'portal.onboarding', 'portal.onboarding.submit', 'portal.creative-approvals', 'portal.creative-approvals.*')
             && self::mysqlPortalLoginEnabled();
 
         // Require a direct loopback connection, not an address claimed by a proxy.
-        abort_unless((self::enabled() || $mysqlLogin)
+        abort_unless((self::enabled() || $mysqlPortal)
             && ($feature === null || config($feature) === true)
             && config('session.driver') === 'database'
-            && in_array(config('session.connection'), [null, $mysqlLogin ? 'mysql' : 'sqlite'], true)
+            && in_array(config('session.connection'), [null, $mysqlPortal ? 'mysql' : 'sqlite'], true)
             && in_array($request->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true)
             && in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]'], true), 404);
 

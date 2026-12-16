@@ -111,13 +111,14 @@ class DevelopmentPortalLoginTest extends TestCase
             'app.doran_api_url' => $url,
             'app.doran_api_key' => 'synthetic-key',
             'app.doran_api_subject_field' => 'id',
+            'app.doran_api_name_field' => 'profile.full_name',
         ]);
 
         Http::preventStrayRequests();
         Http::fakeSequence($url.'*')
             ->push(['status' => false])
             ->push(['status' => true])
-            ->push(['status' => true, 'id' => 123]);
+            ->push(['status' => true, 'id' => 123, 'profile' => ['full_name' => ' Synthetic Employee ']]);
 
         $credentials = ['username' => 'employee', 'password' => 'synthetic-password'];
         $this->postJson('/api/portal/login', $credentials)
@@ -127,6 +128,7 @@ class DevelopmentPortalLoginTest extends TestCase
         $this->assertDatabaseCount('users', 0);
         $this->postJson('/api/portal/login', $credentials)
             ->assertOk()->assertJsonPath('state', 'onboarding_required');
+        $this->assertDatabaseHas('users', ['name' => 'Synthetic Employee']);
         $this->assertDatabaseHas('auth_identities', [
             'provider' => 'doran',
             'provider_subject' => '123',
@@ -135,6 +137,7 @@ class DevelopmentPortalLoginTest extends TestCase
         ]);
         Http::assertSent(fn ($request) => $request->url() === $url.'?X-API-KEY=synthetic-key'
             && $request->method() === 'POST'
+            && $request->hasHeader('Content-Type', 'application/x-www-form-urlencoded')
             && $request->data() === $credentials + ['X-API-KEY' => 'synthetic-key', 'from' => 'creative']);
     }
 

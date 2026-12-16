@@ -8,6 +8,7 @@ return [
     'doran_api_url' => env('DORAN_API_URL'),
     'doran_api_key' => env('DORAN_API_KEY'),
     'doran_api_subject_field' => env('DORAN_API_SUBJECT_FIELD'),
+    'doran_api_name_field' => env('DORAN_API_NAME_FIELD'),
     'development_design_calendar' => json_decode((string) env('CU_DEVELOPMENT_DESIGN_CALENDAR', ''), true),
     'development_design_external_categories' => json_decode((string) env('CU_DEVELOPMENT_DESIGN_EXTERNAL_CATEGORIES', ''), true),
     'development_creative_profile_specializations' => json_decode((string) env('CU_DEVELOPMENT_CREATIVE_PROFILE_SPECIALIZATIONS', ''), true),

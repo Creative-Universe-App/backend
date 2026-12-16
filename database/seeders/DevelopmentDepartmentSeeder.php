@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Http\Middleware\RequireDevelopmentAdmin;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -9,8 +10,9 @@ final class DevelopmentDepartmentSeeder extends Seeder
 {
     public function run(): void
     {
-        if (! app()->environment(['local', 'testing']) || DB::connection()->getDriverName() !== 'sqlite') {
-            throw new \RuntimeException('The temporary department catalog is only for local SQLite development.');
+        $sqlite = app()->environment(['local', 'testing']) && DB::connection()->getDriverName() === 'sqlite';
+        if (! $sqlite && ! RequireDevelopmentAdmin::mysqlPortalLoginEnabled()) {
+            throw new \RuntimeException('The temporary department catalog requires local SQLite or the development MySQL Portal.');
         }
 
         DB::table('departments')->insertOrIgnore([

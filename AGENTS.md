@@ -18,6 +18,13 @@ Untuk tugas lintas repo, baca instruksi repo lokal yang terkait. [Instruksi fron
 
 Gunakan kemampuan Laravel dan pola layanan serta tes yang sudah ada. Letakkan otorisasi pada jalur server dan pertahankan batas profil serta middleware yang disetujui. Periksa akses per aksi/objek dan kompatibilitas data lama sesuai dampak. Gunakan data sintetis atau fixture yang berizin untuk pengujian lokal.
 
+## Penamaan file
+
+- Gunakan nama file yang semantik, tepat sasaran, dan singkat. Nama harus mencerminkan tanggung jawab file dan mengikuti konvensi Laravel serta PHP yang berlaku.
+- Pertahankan nama dan path asli file bawaan Laravel, termasuk file bawaan yang isinya sudah disesuaikan untuk proyek ini. Pertahankan juga nama dan path yang diwajibkan oleh Laravel.
+- Saat tugas menyentuh file lama yang namanya belum memenuhi aturan ini, rapikan namanya sebelum mengedit isinya. Perbarui referensi yang terdampak dalam perubahan yang sama. Terapkan aturan ini sejak awal saat membuat file baru.
+- Catat setiap file yang sudah dirapikan namanya dan setiap file baru di [docs/rename.md](docs/rename.md). Gunakan path terbaru relatif terhadap root repo backend, satu path per baris. Jika nama file berubah lagi, perbarui entri yang sudah ada. Isi indeks hanya dengan path.
+
 ## Sebelum serah terima
 
 - Untuk perubahan kode, jalankan feature test yang relevan melalui `php artisan test --filter NamaTes`. Jalankan suite yang lebih luas jika perubahan menyentuh fondasi bersama. Untuk kontrak atau izin, buktikan respons berhasil dan kegagalan yang relevan pada profil yang tepat. Untuk migrasi, buktikan upgrade data lama dan jalur pemulihan pada database uji yang sesuai. Jalankan pemeriksaan Composer di README sesuai dampak dependency/runtime.

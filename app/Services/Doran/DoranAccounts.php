@@ -34,6 +34,10 @@ final class DoranAccounts
                 if ($contact !== []) {
                     DB::table('users')->where('id', $user)->update($contact + ['updated_at' => now()]);
                 }
+                if ($name !== null) {
+                    DB::table('users')->where('id', $user)->whereNull('name')
+                        ->update(['name' => $name, 'updated_at' => now()]);
+                }
             }
             $this->audit('doran_verified', $user);
 

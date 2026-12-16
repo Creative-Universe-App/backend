@@ -21,6 +21,7 @@ final class HttpDoranLogin implements DoranLoginPort
 
         try {
             $response = Http::acceptJson()
+                ->asForm()
                 ->withoutRedirecting()
                 ->connectTimeout(3)
                 ->timeout(8)
@@ -52,8 +53,19 @@ final class HttpDoranLogin implements DoranLoginPort
             $subject = (string) $subject;
         }
 
-        return DoranAccounts::validIdentifier($subject) && ! str_starts_with($subject, 'sandbox:')
-            ? ['status' => 'verified', 'subject' => $subject, 'username' => $username]
-            : ['status' => 'verified'];
+        if (! DoranAccounts::validIdentifier($subject) || str_starts_with($subject, 'sandbox:')) {
+            return ['status' => 'verified'];
+        }
+
+        $identity = ['status' => 'verified', 'subject' => $subject, 'username' => $username];
+        $nameField = config('app.doran_api_name_field');
+        if (is_string($nameField) && $nameField !== '') {
+            $name = $response->json($nameField);
+            if (is_string($name) && DoranAccounts::validIdentifier(trim($name))) {
+                $identity['name'] = trim($name);
+            }
+        }
+
+        return $identity;
     }
 }
