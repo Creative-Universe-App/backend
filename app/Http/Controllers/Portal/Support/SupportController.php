@@ -124,7 +124,7 @@ final class SupportController
         $current = $this->sessions->current($request);
         abort_unless($current['state'] === 'completed' && $this->staff($current), 403);
         $regular = DB::table('support_tickets')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
-        $login = app(LoginTicketAccess::class)->query($current)
+        $login = app(LoginTicketAccess::class)->reviewableTickets($current)
             ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return response()->json([

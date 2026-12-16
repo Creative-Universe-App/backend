@@ -16,6 +16,6 @@ Route::prefix('api/portal/messages')->name('portal.messages.')
         Route::get('conversations/{conversation}/messages/{message}', 'showMessage')->whereNumber(['conversation', 'message'])->name('show');
         Route::get('conversations/{conversation}/messages/{message}/reference', 'openReference')->whereNumber(['conversation', 'message']);
         Route::get('conversations/{conversation}/messages/{message}/attachment', 'attachment')->whereNumber(['conversation', 'message']);
-        Route::post('conversations/{conversation}/read', 'checkpoint')->whereNumber('conversation');
+        Route::post('conversations/{conversation}/read', 'advanceReadCheckpoint')->whereNumber('conversation');
         Route::patch('conversations/{conversation}/preferences', 'preferences')->whereNumber('conversation');
     });

@@ -13,7 +13,7 @@ final class LoginTicketAccess
         return $current['state'] === 'completed' && in_array($current['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true);
     }
 
-    public function query(array $current): Builder
+    public function reviewableTickets(array $current): Builder
     {
         abort_unless($this->canReview($current), 403);
         $query = DB::table('support_login_tickets');

@@ -43,7 +43,7 @@ final class StartDesignWork
             'kind' => $kind, 'started_at' => $at, 'revision_id' => $revision?->id,
         ]);
         if ($paused !== null) {
-            $this->timer->resume($paused->id, $session);
+            $this->timer->linkResumedSession($paused->id, $session);
         }
         DB::table('design_requests')->where('id', $design)->update($changes);
 

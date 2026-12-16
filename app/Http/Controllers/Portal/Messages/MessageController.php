@@ -242,7 +242,7 @@ final class MessageController
             'Content-Disposition' => HeaderUtils::makeDisposition('attachment', $file->filename, 'attachment')]);
     }
 
-    public function checkpoint(Request $request, int $conversation): Response
+    public function advanceReadCheckpoint(Request $request, int $conversation): Response
     {
         $this->sessions->transaction($request, function (array $current) use ($request, $conversation): void {
             $actor = $this->access->actor($current);

@@ -31,7 +31,7 @@ final class DesignCapacity
     }
 
     /** @return array<string, int> */
-    public function project(CarbonImmutable $start, callable $capacity, array $booked, int $pendingMinutes, int $minutes, bool $canSplit = true): array
+    public function projectWorkSlots(CarbonImmutable $start, callable $capacity, array $booked, int $pendingMinutes, int $minutes, bool $canSplit = true): array
     {
         $slots = [];
         for ($offset = 0; $offset < 90; $offset++) {

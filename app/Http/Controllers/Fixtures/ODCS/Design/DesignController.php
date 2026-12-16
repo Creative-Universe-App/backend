@@ -405,7 +405,7 @@ final class DesignController extends Controller
                 });
             })->when($requestId !== null, fn ($query) => $query->where('id', '!=', $requestId))
             ->sum('minutes');
-        $slots = $this->calendar->project($start, fn (CarbonImmutable $day) => $this->capacity($day, $designer), $booked, (int) $pending, $policy['minutes']);
+        $slots = $this->calendar->projectWorkSlots($start, fn (CarbonImmutable $day) => $this->capacity($day, $designer), $booked, (int) $pending, $policy['minutes']);
         if ($slots === []) {
             throw ValidationException::withMessages(['date' => 'No capacity in the fixture planning horizon.']);
         }

@@ -36,7 +36,7 @@ final class NotificationDestination
             PortalNotificationStore::APPLICATION_APPROVED => (string) $current['user']->id === $item->target
                 ? route('portal.home', absolute: false) : null,
             PortalNotificationStore::LOGIN_TICKET_ASSIGNED => $this->loginTickets->canReview($current)
-                && $this->loginTickets->query($current)->where('reference', $item->target)->exists()
+                && $this->loginTickets->reviewableTickets($current)->where('reference', $item->target)->exists()
                 ? route('portal.support.login-detail', ['reference' => $item->target], false) : null,
             PortalNotificationStore::DIRECT_MESSAGE, PortalNotificationStore::DESIGN_MESSAGE => $this->messageDestination($current, $item),
             PortalNotificationStore::DESIGN_ASSIGNMENT_REVIEW_REQUIRED => $current['role'] === 'manager' && $this->design

@@ -22,7 +22,7 @@ final class PortalDesignTimer
             ->update(['status' => 'superseded', 'decided_at' => $at]);
     }
 
-    public function resume(int $pausedSession, int $newSession): void
+    public function linkResumedSession(int $pausedSession, int $newSession): void
     {
         DB::table('design_work_pauses')->where(['work_session_id' => $pausedSession, 'status' => 'approved'])
             ->update(['resume_session_id' => $newSession]);

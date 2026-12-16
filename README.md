@@ -137,6 +137,8 @@ Gunakan [Knowledge Base](../docs/README.md) untuk kebutuhan lintas repo, keputus
 
 ## Dokumentasi teknis
 
+Operasi internal Design memakai `projectWorkSlots()` untuk proyeksi slot dan `linkResumedSession()` untuk menautkan jeda ke sesi lanjutan. Support dan Notifications memakai `reviewableTickets()` untuk membatasi tiket login yang dapat ditinjau. Handler `advanceReadCheckpoint()` memajukan posisi baca percakapan.
+
 Ikuti route profil ke controller pada folder profil dan domain terkait. Cari operasi bisnis yang dipakai bersama di [app/Services](app/Services/) dan regresinya di [tests/Feature](tests/Feature/). Untuk contoh alur, lihat [akses KV Retail](app/Services/Retail/RetailKvAccess.php), [tujuan notifikasi](app/Services/Notifications/NotificationDestination.php), dan [mulai kerja Design](app/Services/Design/StartDesignWork.php).
 
 - [Backend Architecture Standard](docs/architecture.md) · Acuan organisasi layer, domain, dependency, route, data, dan test.

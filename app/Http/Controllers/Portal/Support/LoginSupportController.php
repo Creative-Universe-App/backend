@@ -32,7 +32,7 @@ final class LoginSupportController
     public function queue(Request $request): JsonResponse
     {
         $current = $this->sessions->current($request);
-        $tickets = $this->tickets->query($current);
+        $tickets = $this->tickets->reviewableTickets($current);
         $filters = $request->validate([
             'status' => ['sometimes', 'required', Rule::in(['open', ...self::ACTIVE, 'resolved'])],
             'q' => ['sometimes', 'required', 'string', 'max:200'],
@@ -50,7 +50,7 @@ final class LoginSupportController
 
     public function show(Request $request, string $reference): JsonResponse
     {
-        $ticket = $this->tickets->query($this->sessions->current($request))->where('reference', $reference)->first([
+        $ticket = $this->tickets->reviewableTickets($this->sessions->current($request))->where('reference', $reference)->first([
             'id', 'reference', 'status', 'assignee_id', 'summary', 'email', 'whatsapp', 'created_at',
         ]);
         abort_if($ticket === null, 404);
@@ -66,7 +66,7 @@ final class LoginSupportController
         return $this->sessions->transaction($request, function (array $current) use ($request, $reference, $action): JsonResponse {
             $assignment = in_array($action, ['assign', 'reopen'], true);
             abort_if($assignment && $current['role'] !== 'admin', 403);
-            $ticket = $this->tickets->query($current)->where('reference', $reference)->first();
+            $ticket = $this->tickets->reviewableTickets($current)->where('reference', $reference)->first();
             abort_if($ticket === null, 404);
             $actor = $current['user']->id;
             abort_unless($assignment || $ticket->assignee_id === $actor, 403);

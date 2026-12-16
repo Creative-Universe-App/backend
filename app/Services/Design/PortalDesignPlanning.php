@@ -43,7 +43,7 @@ final class PortalDesignPlanning
                 $pendingMinutes += $other['minutes'];
             }
         }
-        $slots = $this->capacity->project($start, fn (CarbonImmutable $day): int => $this->capacity->remainingMinutes(
+        $slots = $this->capacity->projectWorkSlots($start, fn (CarbonImmutable $day): int => $this->capacity->remainingMinutes(
             $day, $this->capacity->shiftStart($day, $now), $calendar['holidays'], $unavailable,
         ), $this->booked($designer, $start->toDateString(), $reserving), $pendingMinutes, $policy['minutes']);
 
@@ -59,7 +59,7 @@ final class PortalDesignPlanning
         $now = CarbonImmutable::now('Asia/Jakarta');
         $start = $now->startOfDay();
 
-        return $this->capacity->project($start, fn (CarbonImmutable $day): int => $this->capacity->remainingMinutes(
+        return $this->capacity->projectWorkSlots($start, fn (CarbonImmutable $day): int => $this->capacity->remainingMinutes(
             $day, $this->capacity->shiftStart($day, $now), $holidays, $unavailable,
         ), $this->booked($designer, $start->toDateString(), lock: true), 0, $minutes, $canSplit);
     }
@@ -104,7 +104,7 @@ final class PortalDesignPlanning
         abort_unless(is_array($holidays) && is_array($unavailable), 503, 'Design planning is not configured.');
         $now = $started->setTimezone('Asia/Jakarta');
         $first = $now->startOfDay();
-        $slots = $this->capacity->project($first, fn (CarbonImmutable $day): int => $this->capacity->remainingMinutes(
+        $slots = $this->capacity->projectWorkSlots($first, fn (CarbonImmutable $day): int => $this->capacity->remainingMinutes(
             $day, $this->capacity->shiftStart($day, $now), $holidays, $unavailable,
         ), [], 0, $minutes);
         abort_if($slots === [], 409, 'The SLA exceeds the configured planning horizon.');
