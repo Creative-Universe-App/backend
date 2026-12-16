@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Portal\Auth;
 
-use App\Services\DevelopmentAdminIdentity;
-use App\Services\PortalDeviceSessions;
+use App\Services\Development\AdminIdentity;
+use App\Services\Portal\PortalDeviceSessions;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +40,7 @@ class PortalDeviceContentionTest extends TestCase
                 'username' => 'synthetic', 'password_hash' => Hash::make('old-synthetic-password'),
             ]);
             $devices = app(PortalDeviceSessions::class);
-            $credentials = app(DevelopmentAdminIdentity::class);
+            $credentials = app(AdminIdentity::class);
             $observed = $a->table('auth_identities')->where('id', $identity)->value('password_hash');
             $caller = $devices->reserve($user, 'caller', 'Synthetic caller', null, [$identity, $observed]);
             $this->assertNotNull($caller);

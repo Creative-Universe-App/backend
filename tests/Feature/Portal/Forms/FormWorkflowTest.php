@@ -5,8 +5,8 @@ namespace Tests\Feature\Portal\Forms;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\TestCase;
 use Tests\Support\InteractsWithDevelopmentPortal;
+use Tests\TestCase;
 
 class FormWorkflowTest extends TestCase
 {

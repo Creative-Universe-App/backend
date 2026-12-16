@@ -1,12 +1,13 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Fixtures;
 
+use App\Services\Portal\PortalDeviceSessions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
-final class FixturePortalPrincipal
+final class PortalPrincipal
 {
     public const DORAN_ROLES = ['member', 'creative_designer', 'creative_video', 'content_creator', 'creative_video_analyst'];
 

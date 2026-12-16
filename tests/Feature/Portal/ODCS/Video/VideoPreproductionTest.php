@@ -5,8 +5,8 @@ namespace Tests\Feature\Portal\ODCS\Video;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\TestCase;
 use Tests\Support\InteractsWithDevelopmentPortal;
+use Tests\TestCase;
 
 class VideoPreproductionTest extends TestCase
 {

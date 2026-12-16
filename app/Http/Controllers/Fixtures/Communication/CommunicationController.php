@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Fixtures\Communication;
 
 use App\Events\FixtureInboxChanged;
-use App\Services\FixturePortalPrincipal;
+use App\Services\Fixtures\PortalPrincipal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -13,7 +13,7 @@ use Throwable;
 
 final class CommunicationController
 {
-    public function __construct(private FixturePortalPrincipal $principal) {}
+    public function __construct(private PortalPrincipal $principal) {}
 
     public function messages(Request $request, int $conversation): JsonResponse
     {
@@ -83,7 +83,7 @@ final class CommunicationController
                             $local->whereIn('roles.role', ['admin', 'member'])
                                 ->whereExists(DB::table('auth_identities')->whereColumn('user_id', 'members.user_id')->where('provider', 'local'));
                         })->orWhere(function ($doran): void {
-                            $doran->whereIn('roles.role', FixturePortalPrincipal::DORAN_ROLES)
+                            $doran->whereIn('roles.role', PortalPrincipal::DORAN_ROLES)
                                 ->whereExists(DB::table('auth_identities')->whereColumn('user_id', 'members.user_id')->where('provider', 'doran'))
                                 ->whereExists(DB::table('onboarding_states')->whereColumn('user_id', 'members.user_id')->where('status', 'completed'));
                         });

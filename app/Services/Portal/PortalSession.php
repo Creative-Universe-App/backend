@@ -3,8 +3,7 @@
 namespace App\Services\Portal;
 
 use App\Models\User;
-use App\Services\DevelopmentPortalAccounts;
-use App\Services\PortalDeviceSessions;
+use App\Services\Development\PortalAccounts;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,7 +21,7 @@ final class PortalSession
 
     private const LIMITED = 'development_portal_limited';
 
-    public function __construct(private PortalDeviceSessions $devices, private PortalAccountAccess $access, private DevelopmentPortalAccounts $developmentAccounts) {}
+    public function __construct(private PortalDeviceSessions $devices, private PortalAccountAccess $access, private PortalAccounts $developmentAccounts) {}
 
     public function open(Request $request, User $user, string $token, string $provider, string $state): void
     {

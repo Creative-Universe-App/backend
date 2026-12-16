@@ -4,15 +4,15 @@ namespace App\Http\Controllers\Portal\Auth;
 
 use App\Models\User;
 use App\Services\Design\PortalDesignRequestAccess;
-use App\Services\DevelopmentAdminIdentity;
-use App\Services\DevelopmentPortalAccounts;
+use App\Services\Development\AdminIdentity;
+use App\Services\Development\PortalAccounts;
 use App\Services\Doran\DoranAccounts;
 use App\Services\Doran\DoranLoginPort;
 use App\Services\Messages\PortalMessageAccess;
 use App\Services\Notifications\NotificationDestination;
 use App\Services\Portal\PortalAccountAccess;
+use App\Services\Portal\PortalDeviceSessions;
 use App\Services\Portal\PortalSession;
-use App\Services\PortalDeviceSessions;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,8 +24,8 @@ use PDOException;
 final class SessionController
 {
     public function __construct(
-        private DevelopmentAdminIdentity $localIdentities,
-        private DevelopmentPortalAccounts $developmentAccounts,
+        private AdminIdentity $localIdentities,
+        private PortalAccounts $developmentAccounts,
         private DoranLoginPort $doran,
         private DoranAccounts $doranAccounts,
         private PortalDeviceSessions $devices,

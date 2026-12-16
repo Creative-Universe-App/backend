@@ -4,7 +4,7 @@ namespace Tests\Feature\Fixtures\Support;
 
 use App\Http\Controllers\Fixtures\Support\SupportController;
 use App\Models\User;
-use App\Services\PortalDeviceSessions;
+use App\Services\Portal\PortalDeviceSessions;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;

@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Development\Admin;
 
 use App\Models\User;
-use App\Services\DevelopmentAdminIdentity;
-use App\Services\PortalDeviceSessions;
+use App\Services\Development\AdminIdentity;
+use App\Services\Portal\PortalDeviceSessions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,11 +23,11 @@ class AdminController
         return response()->noContent();
     }
 
-    public function login(Request $request, DevelopmentAdminIdentity $identities): JsonResponse
+    public function login(Request $request, AdminIdentity $identities): JsonResponse
     {
         abort_if(Auth::guard('web')->check(), 409);
         $input = $request->validate([
-            'username' => ['required', 'string', 'regex:'.DevelopmentAdminIdentity::USERNAME_PATTERN],
+            'username' => ['required', 'string', 'regex:'.AdminIdentity::USERNAME_PATTERN],
             'password' => ['required', 'string', 'max:72'],
             'device_label' => ['sometimes', 'required', 'string', 'max:80'],
             'replace_device_id' => ['sometimes', 'required', 'integer', 'min:1'],
@@ -112,7 +112,7 @@ class AdminController
         return response()->json(['events' => $events])->header('Cache-Control', 'private, no-store');
     }
 
-    public function changePassword(Request $request, DevelopmentAdminIdentity $identities): Response
+    public function changePassword(Request $request, AdminIdentity $identities): Response
     {
         [$user, $device] = $this->current($request);
         if (array_diff_key($request->all(), ['current_password' => true, 'new_password' => true]) !== []) {

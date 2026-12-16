@@ -1,9 +1,9 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Portal;
 
 use App\Models\User;
-use App\Services\Portal\PortalAccountAccess;
+use App\Services\Development\PortalAccounts;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class PortalDeviceSessions
 {
-    public function __construct(private PortalAccountAccess $access, private DevelopmentPortalAccounts $developmentAccounts) {}
+    public function __construct(private PortalAccountAccess $access, private PortalAccounts $developmentAccounts) {}
 
     public function reserve(int $user, string $token, string $label, ?int $replace, ?array $credential = null, bool $portalFixture = false): ?int
     {

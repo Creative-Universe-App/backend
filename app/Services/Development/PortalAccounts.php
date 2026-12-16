@@ -1,13 +1,12 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Development;
 
-use App\Services\Development\DevelopmentProfile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
-final class DevelopmentPortalAccounts
+final class PortalAccounts
 {
     private const ROLES = [
         'root' => 'admin',

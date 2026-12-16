@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Portal\Account;
 
-use App\Services\DevelopmentAdminIdentity;
+use App\Services\Development\AdminIdentity;
+use App\Services\Portal\PortalDeviceSessions;
 use App\Services\Portal\PortalNameCorrection;
 use App\Services\Portal\PortalProfilePhoto;
 use App\Services\Portal\PortalSession;
-use App\Services\PortalDeviceSessions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -90,7 +90,7 @@ final class AccountController
         return response()->json($profile);
     }
 
-    public function changePassword(Request $request, DevelopmentAdminIdentity $identities): Response
+    public function changePassword(Request $request, AdminIdentity $identities): Response
     {
         $current = $this->fullAccess($this->sessions->current($request));
         abort_unless($current['role'] === 'admin' && $current['provider'] === 'local', 403);
@@ -112,7 +112,7 @@ final class AccountController
         return response()->noContent();
     }
 
-    public function resetAdminPassword(Request $request, int $account, DevelopmentAdminIdentity $identities): Response
+    public function resetAdminPassword(Request $request, int $account, AdminIdentity $identities): Response
     {
         $current = $this->fullAccess($this->sessions->current($request));
         abort_unless($current['role'] === 'admin' && $current['provider'] === 'local', 403);
@@ -242,7 +242,7 @@ final class AccountController
         return (array) $profile + [
             'username' => $username, 'role' => $current['role'], 'provider' => $current['provider'],
             'can_change_password' => $current['role'] === 'admin' && $current['provider'] === 'local'
-                && config('app.development_password_change') === true && app(DevelopmentAdminIdentity::class)->canChangePassword($id),
+                && config('app.development_password_change') === true && app(AdminIdentity::class)->canChangePassword($id),
             'photo_url' => DB::table('portal_profile_photos')->where('user_id', $id)->exists()
                 ? url('/api/portal/account/photo') : null,
         ];

@@ -6,8 +6,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
-use Tests\TestCase;
 use Tests\Support\InteractsWithDevelopmentPortal;
+use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {

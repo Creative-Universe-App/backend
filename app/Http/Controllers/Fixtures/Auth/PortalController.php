@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Fixtures\Auth;
 
-use App\Services\FixturePortalPrincipal;
+use App\Services\Fixtures\PortalPrincipal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -19,7 +19,7 @@ final class PortalController
         'support' => ['path' => '/api/auth/home/modules/support', 'roles' => null],
     ];
 
-    public function __construct(private FixturePortalPrincipal $portalPrincipal) {}
+    public function __construct(private PortalPrincipal $portalPrincipal) {}
 
     public function home(Request $request): JsonResponse
     {

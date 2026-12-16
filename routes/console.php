@@ -1,8 +1,8 @@
 <?php
 
+use App\Services\Development\AdminIdentity;
 use App\Services\Development\DevelopmentProfile;
-use App\Services\DevelopmentAdminIdentity;
-use App\Services\DevelopmentPortalAccounts;
+use App\Services\Development\PortalAccounts;
 use App\Services\Notifications\PortalNotificationDelivery;
 use App\Services\Portal\PortalDatabaseHealth;
 use Illuminate\Foundation\Inspiring;
@@ -13,7 +13,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Artisan::command('dev:provision-admin {username}', function (DevelopmentAdminIdentity $identities) {
+Artisan::command('dev:provision-admin {username}', function (AdminIdentity $identities) {
     if (! DevelopmentProfile::sqliteAdminEnabled() && ! DevelopmentProfile::mysqlPortalLoginEnabled()) {
         $this->error('Development Admin provisioning is disabled.');
 
@@ -21,7 +21,7 @@ Artisan::command('dev:provision-admin {username}', function (DevelopmentAdminIde
     }
 
     $username = $this->argument('username');
-    if (! preg_match(DevelopmentAdminIdentity::USERNAME_PATTERN, $username)) {
+    if (! preg_match(AdminIdentity::USERNAME_PATTERN, $username)) {
         $this->error('Use a synthetic identifier: 3-40 lowercase letters, digits, or hyphens, starting with a letter.');
 
         return 1;
@@ -50,8 +50,8 @@ Artisan::command('dev:provision-admin {username}', function (DevelopmentAdminIde
     return 0;
 })->purpose('Provision an Admin account in an opted-in local development profile');
 
-Artisan::command('dev:provision-portal-accounts', function (DevelopmentPortalAccounts $accounts) {
-    if (! DevelopmentPortalAccounts::provisioningEnabled()) {
+Artisan::command('dev:provision-portal-accounts', function (PortalAccounts $accounts) {
+    if (! PortalAccounts::provisioningEnabled()) {
         $this->error('Local Portal provisioning is disabled.');
 
         return 1;
@@ -72,7 +72,7 @@ Artisan::command('dev:provision-portal-accounts', function (DevelopmentPortalAcc
     return 0;
 })->purpose('Provision five synthetic accounts for the local development Portal');
 
-Artisan::command('dev:recover-last-admin {id}', function (DevelopmentAdminIdentity $identities) {
+Artisan::command('dev:recover-last-admin {id}', function (AdminIdentity $identities) {
     if (! DevelopmentProfile::sqliteAdminEnabled() || config('app.development_password_change') !== true || app()->isDownForMaintenance()) {
         $this->error('Development Admin recovery is disabled.');
 

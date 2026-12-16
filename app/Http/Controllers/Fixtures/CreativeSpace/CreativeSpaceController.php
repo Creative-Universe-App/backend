@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Fixtures\CreativeSpace;
 
-use App\Services\FixturePortalPrincipal;
+use App\Services\Fixtures\PortalPrincipal;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 final class CreativeSpaceController
 {
-    public function __construct(private FixturePortalPrincipal $principal) {}
+    public function __construct(private PortalPrincipal $principal) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -71,7 +71,7 @@ final class CreativeSpaceController
             ->join('onboarding_states', 'onboarding_states.user_id', '=', 'users.id')
             ->where('departments.code', 'creative')->where('onboarding_states.status', 'completed')
             ->where('user_roles.access_enabled', true)->where('user_roles.role', '<>', 'member')
-            ->whereIn('user_roles.role', FixturePortalPrincipal::DORAN_ROLES)
+            ->whereIn('user_roles.role', PortalPrincipal::DORAN_ROLES)
             ->whereExists(DB::table('auth_identities')->whereColumn('auth_identities.user_id', 'users.id')->where('provider', 'doran'))
             ->whereExists(DB::table('creative_memberships')->whereColumn('creative_memberships.user_id', 'users.id')
                 ->whereColumn('creative_memberships.role', 'user_roles.role')->where('started_at', '<=', now())->whereNull('ended_at'));

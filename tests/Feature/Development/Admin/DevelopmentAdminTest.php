@@ -3,7 +3,7 @@
 namespace Tests\Feature\Development\Admin;
 
 use App\Models\User;
-use App\Services\PortalDeviceSessions;
+use App\Services\Portal\PortalDeviceSessions;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
