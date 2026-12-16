@@ -6,6 +6,8 @@ Repo Laravel ini memiliki kontrak API, sesi Portal, otorisasi server, model data
 
 Ikuti [tata kelola bersama](../docs/GOVERNANCE.md) untuk discovery, sinkronisasi Git, Definition of Done, dan koordinasi lintas repo.
 
+Untuk tugas lintas repo, baca instruksi repo lokal yang terkait. [Instruksi frontend](../frontend/AGENTS.md) · [Instruksi docs](../docs/AGENTS.md)
+
 | Tugas | Pintu masuk |
 |---|---|
 | Kontrak endpoint, sesi atau izin | [Peta route dan tes](README.md#pintu-masuk-api-dan-tes) → route terdaftar → middleware, controller/layanan, serta feature test yang sesuai. |
