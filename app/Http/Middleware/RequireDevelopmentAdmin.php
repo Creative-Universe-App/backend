@@ -16,13 +16,29 @@ class RequireDevelopmentAdmin
             && config('database.connections.sqlite.driver') === 'sqlite';
     }
 
+    public static function mysqlPortalLoginEnabled(): bool
+    {
+        return app()->environment('local')
+            && config('app.development_portal') === true
+            && config('app.development_mysql_login') === true
+            && config('database.default') === 'mysql'
+            && config('database.connections.mysql.driver') === 'mysql'
+            && in_array(config('database.connections.mysql.host'), ['localhost', '127.0.0.1', '::1'], true)
+            && config('session.driver') === 'database'
+            && in_array(config('session.connection'), [null, 'mysql'], true);
+    }
+
     public function handle(Request $request, Closure $next, ?string $feature = null): Response
     {
+        $mysqlLogin = $feature === 'app.development_portal'
+            && $request->routeIs('portal.csrf', 'portal.login', 'portal.logout')
+            && self::mysqlPortalLoginEnabled();
+
         // Require a direct loopback connection, not an address claimed by a proxy.
-        abort_unless(self::enabled()
+        abort_unless((self::enabled() || $mysqlLogin)
             && ($feature === null || config($feature) === true)
             && config('session.driver') === 'database'
-            && in_array(config('session.connection'), [null, 'sqlite'], true)
+            && in_array(config('session.connection'), [null, $mysqlLogin ? 'mysql' : 'sqlite'], true)
             && in_array($request->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true)
             && in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]'], true), 404);
 

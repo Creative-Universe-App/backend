@@ -37,7 +37,7 @@ return new class extends Migration
             $table->unsignedInteger('priority');
             $table->string('reason', 1000);
             $table->timestamp('created_at');
-            $table->index(['production_request_id', 'brief_version', 'id']);
+            $table->index(['production_request_id', 'brief_version', 'id'], 'video_priority_events_request_brief_id_index');
         });
     }
 

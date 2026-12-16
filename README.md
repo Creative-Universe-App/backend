@@ -56,8 +56,32 @@ berjalan dengan PHP dan SQLite lokal tanpa kredensial layanan luar. Konfigurasi
 khusus Pusher dan identitas memakai konfigurasi privat. Simpan `.env`, key dan
 database di luar Git dan snapshot environment bersama.
 
+**Login Portal dengan MySQL lokal.** Jalankan Laravel pada loopback dan setel
+`CU_DEVELOPMENT_PORTAL=true` serta `CU_DEVELOPMENT_MYSQL_LOGIN=true` di `.env`.
+Profil ini memerlukan MySQL loopback, `APP_KEY`, dan sesi database pada koneksi
+MySQL. Opt-in MySQL berlaku untuk CSRF, login, dan logout Portal. Route development
+lainnya tetap memakai profil SQLite. Untuk admin lokal yang berwenang,
+jalankan `php artisan dev:provision-admin nama-admin` dari backend. Masukkan
+kata sandi saat diminta. Form Portal memilih akun lokal berdasarkan username
+yang terdaftar dan mengirim username lainnya ke Doran.
+
+Adapter HTTP Doran memakai `DORAN_API_URL` dan `DORAN_API_KEY` dari `.env`.
+Setel `DORAN_API_SUBJECT_FIELD` ke path JSON ID akun permanen yang dikonfirmasi
+pemilik API. Profil MySQL selalu memilih adapter HTTP dan mengembalikan
+`doran_unavailable` jika konfigurasi Doran belum lengkap. Profil SQLite
+development masih dapat memakai adapter sintetis. Format request mengikuti
+kode legacy, yang mengirim key dalam query dan body. Perlakukan URL request
+lengkap sebagai rahasia pada log dan tracing.
+
+Uji lokal historis memakai `DORAN_API_SUBJECT_FIELD=id`. Konfirmasi bahwa ID
+tersebut stabil dan unik sebelum menggunakan pemetaan ini di produksi.
+
 **Validasi dan pemulihan.** Tes memakai SQLite in-memory dari
 [phpunit.xml](phpunit.xml). Jalankan dari shell tanpa override profil server.
+
+Pada MySQL, kegagalan migrasi dapat meninggalkan tabel atau kolom yang sudah
+dibuat. Jika `migrate:status` masih menandai migrasi tersebut sebagai tertunda,
+periksa perubahan skema dan data sebelum menjalankannya kembali.
 
 ```sh
 composer validate --strict

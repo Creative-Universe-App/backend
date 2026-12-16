@@ -67,10 +67,10 @@ Route::prefix('api/dev/admin')->name('dev.admin.')->middleware(RequireDevelopmen
 Route::prefix('api/portal')->name('portal.')
     ->middleware(RequireDevelopmentAdmin::class.':app.development_portal')
     ->controller(PortalSessionController::class)->group(function () {
-        Route::get('csrf', 'csrf');
-        Route::post('login', 'login')->middleware('throttle:5,1,portal-auth');
+        Route::get('csrf', 'csrf')->name('csrf');
+        Route::post('login', 'login')->middleware('throttle:5,1,portal-auth')->name('login');
         Route::get('home', 'home')->name('home');
-        Route::post('logout', 'logout');
+        Route::post('logout', 'logout')->name('logout');
     });
 
 Route::prefix('api/portal')->name('portal.')

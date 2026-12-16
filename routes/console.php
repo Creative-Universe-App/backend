@@ -13,7 +13,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Artisan::command('dev:provision-admin {username}', function (DevelopmentAdminIdentity $identities) {
-    if (! RequireDevelopmentAdmin::enabled()) {
+    if (! RequireDevelopmentAdmin::enabled() && ! RequireDevelopmentAdmin::mysqlPortalLoginEnabled()) {
         $this->error('Development Admin provisioning is disabled.');
 
         return 1;
@@ -47,7 +47,7 @@ Artisan::command('dev:provision-admin {username}', function (DevelopmentAdminIde
     $this->info('Development Admin provisioned.');
 
     return 0;
-})->purpose('Provision an Admin account only in opted-in local SQLite development');
+})->purpose('Provision an Admin account in an opted-in local development profile');
 
 Artisan::command('dev:recover-last-admin {id}', function (DevelopmentAdminIdentity $identities) {
     if (! RequireDevelopmentAdmin::enabled() || config('app.development_password_change') !== true || app()->isDownForMaintenance()) {

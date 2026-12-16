@@ -6,6 +6,7 @@ use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class DevelopmentPortalLoginTest extends TestCase
@@ -72,6 +73,41 @@ class DevelopmentPortalLoginTest extends TestCase
         $this->assertDatabaseCount('account_device_sessions', 0);
         $this->app->instance('env', 'production');
         $this->getJson('/api/portal/csrf')->assertNotFound();
+    }
+
+    public function test_doran_http_login_requires_a_stable_subject_before_creating_a_user(): void
+    {
+        $this->enablePortal();
+        $url = 'https://api.doran.id/api/dorangroup/login';
+        config([
+            'app.doran_api_url' => $url,
+            'app.doran_api_key' => 'synthetic-key',
+            'app.doran_api_subject_field' => 'id',
+        ]);
+
+        Http::preventStrayRequests();
+        Http::fakeSequence($url.'*')
+            ->push(['status' => false])
+            ->push(['status' => true])
+            ->push(['status' => true, 'id' => 123]);
+
+        $credentials = ['username' => 'employee', 'password' => 'synthetic-password'];
+        $this->postJson('/api/portal/login', $credentials)
+            ->assertUnauthorized()->assertJsonPath('code', 'doran_rejected');
+        $this->postJson('/api/portal/login', $credentials)
+            ->assertStatus(502)->assertJsonPath('code', 'doran_invalid_identity');
+        $this->assertDatabaseCount('users', 0);
+        $this->postJson('/api/portal/login', $credentials)
+            ->assertOk()->assertJsonPath('state', 'onboarding_required');
+        $this->assertDatabaseHas('auth_identities', [
+            'provider' => 'doran',
+            'provider_subject' => '123',
+            'username' => 'employee',
+            'password_hash' => null,
+        ]);
+        Http::assertSent(fn ($request) => $request->url() === $url.'?X-API-KEY=synthetic-key'
+            && $request->method() === 'POST'
+            && $request->data() === $credentials + ['X-API-KEY' => 'synthetic-key', 'from' => 'creative']);
     }
 
     private function enablePortal(): void

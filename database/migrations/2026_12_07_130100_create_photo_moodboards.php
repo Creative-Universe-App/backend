@@ -23,7 +23,7 @@ return new class extends Migration
             $table->foreignId('decided_by')->nullable()->constrained('users')->restrictOnDelete();
             $table->timestamp('decided_at')->nullable();
             $table->timestamp('created_at');
-            $table->unique(['production_request_id', 'action_key']);
+            $table->unique(['production_request_id', 'action_key'], 'production_photo_moodboards_request_action_unique');
             $table->unique(['production_request_id', 'version']);
         });
     }
