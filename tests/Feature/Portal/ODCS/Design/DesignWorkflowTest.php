@@ -7,8 +7,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\TestCase;
 use Tests\Support\InteractsWithDevelopmentPortal;
+use Tests\TestCase;
 
 class DesignWorkflowTest extends TestCase
 {

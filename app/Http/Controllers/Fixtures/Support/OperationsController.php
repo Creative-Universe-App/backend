@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers\Fixtures\Support;
 
-use App\Services\FixturePortalPrincipal;
+use App\Services\Fixtures\PortalPrincipal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 final class OperationsController
 {
-    public function __construct(private FixturePortalPrincipal $principal) {}
+    public function __construct(private PortalPrincipal $principal) {}
 
     public function overview(Request $request): JsonResponse
     {

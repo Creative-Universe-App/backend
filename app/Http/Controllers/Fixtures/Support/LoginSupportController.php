@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Fixtures\Support;
 
-use App\Services\FixturePortalPrincipal;
+use App\Services\Fixtures\PortalPrincipal;
 use App\Services\Support\LoginTicketIntake;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 final class LoginSupportController
 {
-    public function __construct(private FixturePortalPrincipal $principal) {}
+    public function __construct(private PortalPrincipal $principal) {}
 
     public function store(Request $request, LoginTicketIntake $intake): JsonResponse
     {

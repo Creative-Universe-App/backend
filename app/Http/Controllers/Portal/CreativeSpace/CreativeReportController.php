@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Portal\CreativeSpace;
 
-use App\Services\CreativeReportPdf;
+use App\Services\CreativeSpace\CreativeReportPdf;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;

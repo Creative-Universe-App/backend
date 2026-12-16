@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Portal\Retail;
 use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
+use App\Services\Retail\RetailKvAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -16,11 +17,17 @@ final class RetailKvController
 {
     private const REPORT_PERMISSION = 'retail.performance.view';
 
-    public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts, private RetailStoreController $stores, private PortalNotificationStore $notifications) {}
+    public function __construct(
+        private PortalSession $sessions,
+        private PortalAccountAccess $accounts,
+        private RetailStoreController $stores,
+        private PortalNotificationStore $notifications,
+        private RetailKvAccess $access,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
-        return response()->json($this->visible($this->sessions->current($request))->orderByDesc('id')->paginate(25));
+        return response()->json($this->access->visible($this->sessions->current($request))->orderByDesc('id')->paginate(25));
     }
 
     public function designers(Request $request): JsonResponse
@@ -40,12 +47,12 @@ final class RetailKvController
         $current = $this->sessions->current($request);
         abort_unless(DB::table('retail_stores')->where('id', $store)->exists(), 404);
 
-        return response()->json($this->visible($current)->where('store_id', $store)->orderByDesc('id')->paginate(25));
+        return response()->json($this->access->visible($current)->where('store_id', $store)->orderByDesc('id')->paginate(25));
     }
 
     public function show(Request $request, int $task): JsonResponse
     {
-        $row = $this->visible($this->sessions->current($request))->find($task);
+        $row = $this->access->visible($this->sessions->current($request))->find($task);
         abort_if($row === null, 404);
         $row->people = DB::table('retail_kv_people')->where('task_id', $task)->orderBy('role')->orderBy('user_id')->get(['user_id', 'role']);
         $row->files = DB::table('retail_kv_files')->where('task_id', $task)->orderBy('id')->get(['id', 'kind', 'version', 'name', 'mime_type', 'created_at']);
@@ -62,7 +69,7 @@ final class RetailKvController
     public function upload(Request $request, int $task): JsonResponse
     {
         return $this->sessions->transaction($request, function (array $current) use ($request, $task): JsonResponse {
-            $row = $this->visible($current)->where('id', $task)->lockForUpdate()->first();
+            $row = $this->access->visible($current)->where('id', $task)->lockForUpdate()->first();
             abort_if($row === null, 404);
             $data = $request->validate(['key' => ['required', 'uuid'], 'kind' => ['required', 'in:support,draft,design,proof'], 'file' => ['required', 'file']]);
             $actor = $current['user']->id;
@@ -108,7 +115,7 @@ final class RetailKvController
 
     public function file(Request $request, int $task, int $file): Response
     {
-        abort_unless($this->visible($this->sessions->current($request))->where('id', $task)->exists(), 404);
+        abort_unless($this->access->visible($this->sessions->current($request))->where('id', $task)->exists(), 404);
         $row = DB::table('retail_kv_files')->where('task_id', $task)->find($file);
         abort_if($row === null, 404);
 
@@ -369,23 +376,6 @@ final class RetailKvController
 
             return response()->json(['id' => $task]);
         });
-    }
-
-    private function visible(array $current): Builder
-    {
-        abort_unless($current['state'] === 'completed', 403);
-        $query = DB::table('retail_kv_tasks')->select(['id', 'store_id', 'vendor_id', 'title', 'vendor_pic', 'deadline', 'status', 'sent_at', 'created_at']);
-        if (! in_array($current['role'], PortalSession::CREATIVE_LEADERS, true)) {
-            $query->whereIn('id', DB::table('retail_kv_people')->where('user_id', $current['user']->id)
-                ->whereIn('role', $current['role'] === 'creative_designer' ? ['designer', 'cc'] : ['cc'])->select('task_id'));
-        }
-
-        return $query;
-    }
-
-    public function canView(array $current, int $task): bool
-    {
-        return $this->visible($current)->where('id', $task)->exists();
     }
 
     private function leader(array $current): void

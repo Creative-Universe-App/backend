@@ -1,14 +1,15 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Development;
 
 use App\Models\User;
+use App\Services\Portal\PortalDeviceSessions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-class DevelopmentAdminIdentity
+class AdminIdentity
 {
     public const USERNAME_PATTERN = '/\A[a-z][a-z0-9-]{2,39}\z/';
 

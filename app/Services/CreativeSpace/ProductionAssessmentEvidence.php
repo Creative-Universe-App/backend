@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Portal;
+namespace App\Services\CreativeSpace;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;

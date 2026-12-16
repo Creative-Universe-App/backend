@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Fixtures\CreativeSpace;
 
-use App\Services\CreativeReportPdf;
-use App\Services\FixturePortalPrincipal;
+use App\Services\CreativeSpace\CreativeReportPdf;
+use App\Services\Fixtures\PortalPrincipal;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +15,7 @@ final class AssessmentController
 {
     private const MAXIMUM = ['collaborative' => 30, 'performance' => 50, 'hrd' => 20];
 
-    public function __construct(private FixturePortalPrincipal $principal) {}
+    public function __construct(private PortalPrincipal $principal) {}
 
     public function save(Request $request, int $member, string $period): JsonResponse
     {
@@ -159,7 +159,7 @@ final class AssessmentController
             ->join('user_roles', 'user_roles.user_id', '=', 'users.id')->join('onboarding_states', 'onboarding_states.user_id', '=', 'users.id')
             ->where('users.id', $member)->where('departments.code', 'creative')->where('onboarding_states.status', 'completed')
             ->where('user_roles.access_enabled', true)->whereColumn('user_roles.role', 'memberships.role')
-            ->whereIn('memberships.role', array_diff(FixturePortalPrincipal::DORAN_ROLES, ['member']))
+            ->whereIn('memberships.role', array_diff(PortalPrincipal::DORAN_ROLES, ['member']))
             ->where('memberships.started_at', '<=', now())->whereNull('memberships.ended_at')->exists();
     }
 
@@ -191,7 +191,7 @@ final class AssessmentController
         $end = Carbon::parse($start)->addMonth()->toDateTimeString();
         $ranges = DB::table('creative_memberships')->where('user_id', $member)->where('started_at', '<', $end)
             ->where(fn (Builder $query) => $query->whereNull('ended_at')->orWhere('ended_at', '>', $start))
-            ->whereIn('role', [...array_diff(FixturePortalPrincipal::DORAN_ROLES, ['member']), 'spv'])
+            ->whereIn('role', [...array_diff(PortalPrincipal::DORAN_ROLES, ['member']), 'spv'])
             ->orderBy('started_at')->orderBy('id')->get()->map(fn ($row) => [
                 'start' => max($start, $row->started_at), 'end_exclusive' => min($end, $row->ended_at ?? $end), 'role' => $row->role,
             ])->filter(fn ($range) => $range['start'] < $range['end_exclusive'])->values()->all();

@@ -6,8 +6,8 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Tests\TestCase;
 use Tests\Support\InteractsWithDevelopmentPortal;
+use Tests\TestCase;
 
 class AccountLifecycleTest extends TestCase
 {

@@ -1,9 +1,9 @@
 <?php
 
 use App\Http\Controllers\Fixtures\Auth\DoranLoginController;
+use App\Http\Controllers\Fixtures\Auth\LocalPortalSessionController;
 use App\Http\Controllers\Fixtures\Auth\OnboardingController;
 use App\Http\Controllers\Fixtures\Auth\PortalController;
-use App\Http\Controllers\Fixtures\Auth\LocalPortalSessionController;
 use App\Http\Middleware\RequireLocalPortalFixture;
 use Illuminate\Support\Facades\Route;
 

@@ -4,6 +4,7 @@ namespace App\Services\Notifications;
 
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class PortalNotificationStore
@@ -41,6 +42,13 @@ final class PortalNotificationStore
     public const SUPPORT_UPDATED = 'support_updated';
 
     public function __construct(private PortalAccountAccess $access) {}
+
+    public function recipientQuery(array $current): Builder
+    {
+        abort_unless($current['state'] === 'completed', 403);
+
+        return DB::table('notification_recipients')->where('notification_recipients.user_id', $current['user']->id);
+    }
 
     public function applicationSubmitted(int $applicant): void
     {

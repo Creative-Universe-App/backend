@@ -2,7 +2,7 @@
 
 namespace App\Services\Notifications;
 
-use App\Http\Middleware\RequireDevelopmentAdmin;
+use App\Services\Development\DevelopmentProfile;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +15,7 @@ final class PortalNotificationDelivery
 
     public static function enabled(): bool
     {
-        return RequireDevelopmentAdmin::enabled() && config('app.development_portal') === true
+        return DevelopmentProfile::sqliteAdminEnabled() && config('app.development_portal') === true
             && config('broadcasting.default') === 'pusher'
             && config('broadcasting.connections.pusher.options.useTLS') === true
             && filled(config('broadcasting.connections.pusher.key'))

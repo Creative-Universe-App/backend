@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Fixtures\ODCS\Design;
 
 use App\Http\Controllers\Controller;
 use App\Services\Design\DesignCapacity;
-use App\Services\FixturePortalPrincipal;
+use App\Services\Fixtures\PortalPrincipal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 final class DesignController extends Controller
 {
-    public function __construct(private FixturePortalPrincipal $principal, private DesignCapacity $calendar) {}
+    public function __construct(private PortalPrincipal $principal, private DesignCapacity $calendar) {}
 
     public function store(Request $request): JsonResponse
     {
@@ -370,7 +370,7 @@ final class DesignController extends Controller
         return DB::table('user_roles')->join('onboarding_states', 'onboarding_states.user_id', '=', 'user_roles.user_id')
             ->join('auth_identities', 'auth_identities.user_id', '=', 'user_roles.user_id')
             ->where('auth_identities.provider', 'doran')->where('user_roles.user_id', $id)->where('access_enabled', true)
-            ->where('status', 'completed')->whereIn('role', $role === null ? FixturePortalPrincipal::DORAN_ROLES : [$role])->exists();
+            ->where('status', 'completed')->whereIn('role', $role === null ? PortalPrincipal::DORAN_ROLES : [$role])->exists();
     }
 
     private function policy(string $category, int $designer): array

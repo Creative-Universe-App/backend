@@ -6,6 +6,12 @@ use Illuminate\Support\Facades\DB;
 
 final class PortalDesignTimer
 {
+    public function lockActiveMinorRevision(int $design): ?object
+    {
+        return DB::table('design_revision_work')->where('design_request_id', $design)
+            ->whereNull('resolved_output_version')->lockForUpdate()->first();
+    }
+
     public function stop(int $session, string $reason, ?int $trigger = null): void
     {
         $at = now();

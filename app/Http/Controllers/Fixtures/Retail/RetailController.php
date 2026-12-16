@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Fixtures\Retail;
 
 use App\Http\Controllers\Controller;
 
-use App\Services\FixturePortalPrincipal;
+use App\Services\Fixtures\PortalPrincipal;
 use App\Services\Retail\RetailBranchIdentity;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +18,7 @@ final class RetailController extends Controller
 {
     use RetailBranding;
 
-    public function __construct(private FixturePortalPrincipal $principal) {}
+    public function __construct(private PortalPrincipal $principal) {}
 
     public function createTask(Request $request): JsonResponse
     {

@@ -1,13 +1,12 @@
 <?php
 
-namespace App\Services;
+namespace App\Services\Development;
 
-use App\Http\Middleware\RequireDevelopmentAdmin;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
-final class DevelopmentPortalAccounts
+final class PortalAccounts
 {
     private const ROLES = [
         'root' => 'admin',
@@ -20,7 +19,7 @@ final class DevelopmentPortalAccounts
     public static function provisioningEnabled(): bool
     {
         return config('app.development_portal') === true
-            && (RequireDevelopmentAdmin::enabled() || RequireDevelopmentAdmin::mysqlPortalLoginEnabled());
+            && (DevelopmentProfile::sqliteAdminEnabled() || DevelopmentProfile::mysqlPortalLoginEnabled());
     }
 
     public function find(string $username): ?object

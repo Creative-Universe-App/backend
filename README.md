@@ -128,14 +128,16 @@ mempertahankan konfigurasi proses PHP saat server dimulai.
 
 | Cari | Sumber |
 |---|---|
-| Registrasi Portal dan profilnya | [routes/web.php](routes/web.php) memuat [route per domain](routes/portal/) untuk `/api/portal/*` untuk Portal development. [Gerbang development](app/Http/Middleware/RequireDevelopmentAdmin.php) membatasi akses pada profil lokal yang diaktifkan, loopback, SQLite dan sesi database. [routes/api.php](routes/api.php) adalah placeholder. |
-| Onboarding dan akses Home | [Controller onboarding](app/Http/Controllers/Portal/Auth/OnboardingController.php), [tes onboarding development](tests/Feature/Portal/Auth/OnboardingTest.php) dan pemetaan UI/API terpin. Maintainer backend merawat semantik request, response, izin dan tes. Maintainer frontend mereview perubahan yang memengaruhi state layar dan tipe konsumen. [Alur Portal](../docs/knowledge/portal-login-onboarding-home.md#alur-state-ui-dan-api-development) |
-| Fixture testing | [routes/web.php](routes/web.php) memuat [routes/fixtures/retail.php](routes/fixtures/retail.php) dan [routes/fixtures/forms.php](routes/fixtures/forms.php) untuk fixture. [Gerbang fixture](app/Http/Middleware/RequireLocalPortalFixture.php) mensyaratkan opt-in di lingkungan testing. Cocokkan route dengan [feature tests](tests/Feature/) dan [migrasi](database/migrations/). |
+| Registrasi Portal dan profilnya | [routes/web.php](routes/web.php) memuat [route Portal per domain](routes/portal/). Gerbang development memeriksa loopback, opt-in, dan sesi database. [DevelopmentProfile](app/Services/Development/DevelopmentProfile.php) membedakan profil SQLite dan cakupan khusus MySQL yang dijelaskan di atas. [routes/api.php](routes/api.php) adalah placeholder. |
+| Onboarding dan Home | [Route Auth](routes/portal/auth.php), [tes onboarding](tests/Feature/Portal/Auth/OnboardingTest.php), dan [tes akses kembali dari Home](tests/Feature/Portal/Home/HomeResumeTest.php). Maintainer backend merawat semantik request, response, izin dan tes. Maintainer frontend mereview perubahan yang memengaruhi state layar dan tipe konsumen. [Alur Portal](../docs/knowledge/portal-login-onboarding-home.md#alur-state-ui-dan-api-development) |
+| Fixture testing | [Route fixture](routes/fixtures/) dan [feature tests fixture](tests/Feature/Fixtures/) dikelompokkan per domain. [Gerbang fixture](app/Http/Middleware/RequireLocalPortalFixture.php) mensyaratkan opt-in di lingkungan testing. |
 | Health dan fondasi sesi | [bootstrap/app.php](bootstrap/app.php) mendaftarkan `/up` dan middleware API stateful. `/sanctum/csrf-cookie` melayani bootstrap cookie CSRF Sanctum. Bukti integrasi login resmi mengikuti gerbang baseline. [Bukti PoC sintetis](../docs/feasibility/FRONTEND_BACKEND_INTEGRATION.md#bukti-poc-terisolasi) |
 
 Gunakan [Knowledge Base](../docs/README.md) untuk kebutuhan lintas repo, keputusan bisnis, dan status bukti. Perbarui README ini saat registrasi atau profil lokal berubah. Perubahan kontrak perlu rujukan konsumen dan tes pada revisi yang kompatibel.
 
 ## Dokumentasi teknis
+
+Ikuti route profil ke controller pada folder profil dan domain terkait. Cari operasi bisnis yang dipakai bersama di [app/Services](app/Services/) dan regresinya di [tests/Feature](tests/Feature/). Untuk contoh alur, lihat [akses KV Retail](app/Services/Retail/RetailKvAccess.php), [tujuan notifikasi](app/Services/Notifications/NotificationDestination.php), dan [mulai kerja Design](app/Services/Design/StartDesignWork.php).
 
 - [Backend Architecture Standard](docs/architecture.md) · Acuan organisasi layer, domain, dependency, route, data, dan test.
 - [Backend Naming Standard](docs/naming.md) · Acuan penamaan semantik untuk source code, folder, route, dan identifier data.
