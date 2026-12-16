@@ -31,7 +31,7 @@ class RequireDevelopmentAdmin
     public function handle(Request $request, Closure $next, ?string $feature = null): Response
     {
         $mysqlLogin = $feature === 'app.development_portal'
-            && $request->routeIs('portal.csrf', 'portal.login', 'portal.logout')
+            && $request->routeIs('portal.csrf', 'portal.login', 'portal.logout', 'portal.session')
             && self::mysqlPortalLoginEnabled();
 
         // Require a direct loopback connection, not an address claimed by a proxy.

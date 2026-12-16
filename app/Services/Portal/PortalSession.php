@@ -3,6 +3,7 @@
 namespace App\Services\Portal;
 
 use App\Models\User;
+use App\Services\DevelopmentPortalAccounts;
 use App\Services\PortalDeviceSessions;
 use Closure;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ final class PortalSession
 
     private const LIMITED = 'development_portal_limited';
 
-    public function __construct(private PortalDeviceSessions $devices, private PortalAccountAccess $access) {}
+    public function __construct(private PortalDeviceSessions $devices, private PortalAccountAccess $access, private DevelopmentPortalAccounts $developmentAccounts) {}
 
     public function open(Request $request, User $user, string $token, string $provider, string $state): void
     {
@@ -64,8 +65,10 @@ final class PortalSession
 
         if ($provider === 'local') {
             $state = 'completed';
-            $role = $this->devices->role($user->id) === 'admin' ? 'admin' : null;
-            $allowed = $role === 'admin';
+            $role = $this->developmentAccounts->isFixture($user->id)
+                ? $this->developmentAccounts->role($user->id)
+                : ($this->devices->role($user->id) === 'admin' ? 'admin' : null);
+            $allowed = $role !== null && $this->access->restriction($user->id) === null;
         } else {
             $state = DB::table('onboarding_states')->where('user_id', $user->id)->value('status') ?? 'onboarding_required';
             $access = DB::table('user_roles')->where('user_id', $user->id)->first(['role', 'access_enabled']);

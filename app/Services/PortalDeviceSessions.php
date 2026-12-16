@@ -11,12 +11,15 @@ use Illuminate\Support\Facades\DB;
 
 class PortalDeviceSessions
 {
-    public function __construct(private PortalAccountAccess $access) {}
+    public function __construct(private PortalAccountAccess $access, private DevelopmentPortalAccounts $developmentAccounts) {}
 
-    public function reserve(int $user, string $token, string $label, ?int $replace, ?array $credential = null): ?int
+    public function reserve(int $user, string $token, string $label, ?int $replace, ?array $credential = null, bool $portalFixture = false): ?int
     {
-        return $this->allocate($user, $token, $label, $replace, 'local', function () use ($user, $credential) {
-            abort_unless($this->role($user) === 'admin', 401);
+        return $this->allocate($user, $token, $label, $replace, 'local', function () use ($user, $credential, $portalFixture) {
+            $allowed = $portalFixture
+                ? $credential !== null && $this->developmentAccounts->role($user) !== null && $this->access->restriction($user) === null
+                : $this->role($user) === 'admin';
+            abort_unless($allowed, 401);
             if ($credential !== null) {
                 abort_unless(DB::table('auth_identities')->where('id', $credential[0])
                     ->where('user_id', $user)->where('provider', 'local')
@@ -73,7 +76,10 @@ class PortalDeviceSessions
     {
         $device = $this->active($user)->where('token_hash', hash('sha256', $token));
 
-        return $device->update(['last_activity_at' => now()]) === 1 ? $device->value('id') : null;
+        // MySQL reports zero changed rows when the device was already touched this second.
+        $device->update(['last_activity_at' => now()]);
+
+        return $device->value('id');
     }
 
     public function devices(int $user): Collection

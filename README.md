@@ -59,11 +59,26 @@ database di luar Git dan snapshot environment bersama.
 **Login Portal dengan MySQL lokal.** Jalankan Laravel pada loopback dan setel
 `CU_DEVELOPMENT_PORTAL=true` serta `CU_DEVELOPMENT_MYSQL_LOGIN=true` di `.env`.
 Profil ini memerlukan MySQL loopback, `APP_KEY`, dan sesi database pada koneksi
-MySQL. Opt-in MySQL berlaku untuk CSRF, login, dan logout Portal. Route development
+MySQL. Opt-in MySQL berlaku untuk CSRF, login, pemeriksaan sesi, dan logout Portal. Route development
 lainnya tetap memakai profil SQLite. Untuk admin lokal yang berwenang,
 jalankan `php artisan dev:provision-admin nama-admin` dari backend. Masukkan
 kata sandi saat diminta. Form Portal memilih akun lokal berdasarkan username
 yang terdaftar dan mengirim username lainnya ke Doran.
+
+Untuk menyiapkan akun development di perangkat lain, aktifkan profil Portal
+lokal di `.env` dan jalankan migrasi pada database development perangkat itu.
+Dari folder backend, jalankan:
+
+```text
+php artisan db:seed --class=DevAccountSeeder
+```
+
+Seeder membuat `root` (Admin), `user` (Member), `creative` (Creative Designer),
+`manager` (Manager), dan `spv` (SPV) dengan kata sandi `admin`. Seeder hanya
+berjalan pada profil Portal development lokal. Menjalankannya ulang tidak
+membuat akun ganda. Jika ada akun lokal yang bentrok, seeder berhenti tanpa
+menimpa akun tersebut. Untuk database development baru yang memerlukan kata
+sandi khusus, gunakan `php artisan dev:provision-portal-accounts`.
 
 Adapter HTTP Doran memakai `DORAN_API_URL` dan `DORAN_API_KEY` dari `.env`.
 Setel `DORAN_API_SUBJECT_FIELD` ke path JSON ID akun permanen yang dikonfirmasi

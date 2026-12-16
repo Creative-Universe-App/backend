@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Database\Seeders\DevAccountSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -13,9 +14,33 @@ class DevelopmentPortalLoginTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_local_portal_fixtures_sign_in_with_their_own_role(): void
+    {
+        $this->enablePortal();
+        $this->seed(DevAccountSeeder::class);
+        $this->seed(DevAccountSeeder::class);
+        $this->assertDatabaseCount('auth_identities', 5);
+
+        foreach (['root' => 'admin', 'user' => 'member', 'creative' => 'creative_designer', 'manager' => 'manager', 'spv' => 'spv'] as $username => $role) {
+            $this->postJson('/api/portal/login', ['username' => $username, 'password' => 'admin'])->assertOk();
+            $this->getJson('/api/portal/session')->assertOk()->assertExactJson(['state' => 'completed', 'role' => $role]);
+            $this->postJson('/api/portal/logout')->assertNoContent();
+        }
+    }
+
+    public function test_development_account_seeder_rejects_production(): void
+    {
+        $this->enablePortal();
+        $this->app->instance('env', 'production');
+
+        $this->expectExceptionMessage('Local Portal provisioning is disabled.');
+        $this->artisan('db:seed', ['--class' => DevAccountSeeder::class, '--force' => true])->run();
+    }
+
     public function test_unified_login_prefers_local_identity_even_when_doran_credentials_would_match(): void
     {
         $this->enablePortal();
+        $this->getJson('/api/portal/session')->assertUnauthorized();
         config(['app.development_doran_accounts' => [
             'sample-admin' => ['subject' => 'employee-001', 'password_hash' => Hash::make('doran-synthetic-password')],
         ]]);
@@ -24,6 +49,7 @@ class DevelopmentPortalLoginTest extends TestCase
         $this->assertDatabaseMissing('auth_identities', ['provider' => 'doran']);
         $this->postJson('/api/portal/login', ['username' => 'sample-admin', 'password' => 'local-synthetic-password'])
             ->assertOk()->assertJsonPath('destination', '/api/portal/home');
+        $this->getJson('/api/portal/session')->assertOk()->assertExactJson(['state' => 'completed', 'role' => 'admin']);
         $this->getJson('/api/portal/home')->assertOk()->assertJsonPath('role', 'admin');
         $this->getJson('/api/dev/admin/home')->assertUnauthorized();
         DB::table('user_roles')->update(['access_enabled' => false]);
@@ -43,10 +69,12 @@ class DevelopmentPortalLoginTest extends TestCase
         ]]);
         $this->postJson('/api/portal/login', ['username' => 'employee', 'password' => 'doran-synthetic-password'])
             ->assertOk()->assertJsonPath('state', 'onboarding_required')->assertJsonPath('destination', '/api/portal/onboarding');
+        $this->getJson('/api/portal/session')->assertOk()->assertExactJson(['state' => 'onboarding_required', 'role' => null]);
         $this->getJson('/api/portal/onboarding')->assertOk()->assertJsonPath('name', 'Employee Example');
         $this->getJson('/api/portal/home')->assertForbidden();
         $this->getJson('/api/auth/home')->assertNotFound();
         $this->postJson('/api/portal/logout')->assertNoContent();
+        $this->getJson('/api/portal/session')->assertUnauthorized();
         $this->getJson('/api/portal/onboarding')->assertUnauthorized();
         $this->postJson('/api/portal/login', ['username' => 'renamed', 'password' => 'doran-synthetic-password'])->assertOk();
         $this->getJson('/api/portal/onboarding')->assertOk()->assertJsonPath('name', 'Employee Example');

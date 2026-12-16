@@ -69,6 +69,7 @@ Route::prefix('api/portal')->name('portal.')
     ->controller(PortalSessionController::class)->group(function () {
         Route::get('csrf', 'csrf')->name('csrf');
         Route::post('login', 'login')->middleware('throttle:5,1,portal-auth')->name('login');
+        Route::get('session', 'session')->name('session');
         Route::get('home', 'home')->name('home');
         Route::post('logout', 'logout')->name('logout');
     });

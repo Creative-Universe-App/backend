@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\RequireDevelopmentAdmin;
 use App\Services\DevelopmentAdminIdentity;
+use App\Services\DevelopmentPortalAccounts;
 use App\Services\Notifications\PortalNotificationDelivery;
 use App\Services\Portal\PortalDatabaseHealth;
 use Illuminate\Foundation\Inspiring;
@@ -48,6 +49,28 @@ Artisan::command('dev:provision-admin {username}', function (DevelopmentAdminIde
 
     return 0;
 })->purpose('Provision an Admin account in an opted-in local development profile');
+
+Artisan::command('dev:provision-portal-accounts', function (DevelopmentPortalAccounts $accounts) {
+    if (! DevelopmentPortalAccounts::provisioningEnabled()) {
+        $this->error('Local Portal provisioning is disabled.');
+
+        return 1;
+    }
+
+    $password = $this->input->isInteractive()
+        ? $this->secret('Password for the five local accounts')
+        : getenv('CU_DEV_PORTAL_FIXTURE_PASSWORD');
+    if (! is_string($password) || $password === '' || strlen($password) > 72 || str_contains($password, "\0")) {
+        $this->error('Provide a password of 1–72 bytes.');
+
+        return 1;
+    }
+
+    $accounts->provision($password);
+    $this->info('Local Portal accounts ready: root, user, creative, manager, spv.');
+
+    return 0;
+})->purpose('Provision five synthetic accounts for the local development Portal');
 
 Artisan::command('dev:recover-last-admin {id}', function (DevelopmentAdminIdentity $identities) {
     if (! RequireDevelopmentAdmin::enabled() || config('app.development_password_change') !== true || app()->isDownForMaintenance()) {

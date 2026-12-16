@@ -6,6 +6,7 @@ use App\Http\Controllers\PortalNotificationController;
 use App\Models\User;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\DevelopmentAdminIdentity;
+use App\Services\DevelopmentPortalAccounts;
 use App\Services\Doran\DoranAccounts;
 use App\Services\Doran\DoranLoginPort;
 use App\Services\Messages\PortalMessageAccess;
@@ -24,6 +25,7 @@ final class PortalSessionController
 {
     public function __construct(
         private DevelopmentAdminIdentity $localIdentities,
+        private DevelopmentPortalAccounts $developmentAccounts,
         private DoranLoginPort $doran,
         private DoranAccounts $doranAccounts,
         private PortalDeviceSessions $devices,
@@ -53,14 +55,16 @@ final class PortalSessionController
         // A reserved local username always stays on the local path, including disabled accounts.
         if (DB::table('auth_identities')->where(['provider' => 'local', 'username' => $username])->exists()) {
             $provider = 'local';
-            $identity = $this->localIdentities->find($username);
+            $fixture = $this->developmentAccounts->find($username);
+            $identity = $fixture ?? $this->localIdentities->find($username);
             if ($identity === null || ! $this->localIdentities->verifiesPassword($identity, $input['password'])) {
                 $this->devices->audit('dev_login_denied');
                 abort(401, 'Login rejected.');
             }
             $userId = $identity->user_id;
             $state = 'completed';
-            $device = $this->devices->reserve($userId, $token, $label, $replace, [$identity->id, $identity->password_hash]);
+            $device = $this->devices->reserve($userId, $token, $label, $replace,
+                [$identity->id, $identity->password_hash], portalFixture: $fixture !== null);
         } else {
             $provider = 'doran';
             $verified = $this->doran->verify($username, $input['password']);
@@ -123,6 +127,13 @@ final class PortalSessionController
             'device_id' => $device,
             'destination' => route($state === 'completed' ? 'portal.home' : 'portal.onboarding', absolute: false),
         ]);
+    }
+
+    public function session(Request $request): JsonResponse
+    {
+        $current = $this->sessions->current($request);
+
+        return response()->json(['state' => $current['state'], 'role' => $current['role']]);
     }
 
     public function home(Request $request): JsonResponse
