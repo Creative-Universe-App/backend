@@ -123,7 +123,7 @@ final class SpecialDesignWork
             ] : []);
     }
 
-    public function work(int $id, bool $lock = false): object
+    private function work(int $id, bool $lock = false): object
     {
         $row = DB::table('design_special_work')->where('id', $id)->when($lock, fn (Builder $query) => $query->lockForUpdate())->first();
         abort_if($row === null, 404);
@@ -131,12 +131,12 @@ final class SpecialDesignWork
         return $row;
     }
 
-    public function leader(PortalActor $current): bool
+    private function leader(PortalActor $current): bool
     {
         return $current->state === PortalAccessState::Completed && $current->isCreativeLeader();
     }
 
-    public function designer(int $id): bool
+    private function designer(int $id): bool
     {
         return $this->accounts->activeAccounts()->where('users.id', $id)->whereIn('user_roles.role', PortalDesignRequestAccess::DESIGNER_ROLES)->exists();
     }
@@ -150,5 +150,75 @@ final class SpecialDesignWork
     {
         return $current->state === PortalAccessState::Completed && in_array($current->roleValue(), PortalDesignRequestAccess::DESIGNER_ROLES, true)
             && $this->externalCategory($category) && DB::table('design_external_grants')->where(['designer_id' => $current->user->id, 'category' => $category])->whereNull('revoked_at')->exists();
+    }
+
+    public function milestone(PortalActor $current, int $project, ?int $milestone, Closure $validate): array
+    {
+        abort_unless($this->leader($current), 403);
+        $work = $this->work($project, lock: true);
+        abort_unless($work->kind === 'big_project', 404);
+        abort_if($work->closed_at !== null, 409);
+        $rules = ['title' => ['required', 'string', 'max:180'], 'target' => ['nullable', 'date_format:Y-m-d'], 'designer_id' => ['nullable', 'integer', 'min:1']];
+        $input = $validate($rules + ($milestone === null ? [] : ['revision' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:1000']]));
+        $values = array_intersect_key($input, $rules) + ['target' => null, 'designer_id' => null];
+        abort_if($values['designer_id'] !== null && ! $this->designer((int) $values['designer_id']), 422);
+        $table = DB::table('design_special_milestones');
+        if ($milestone === null) {
+            $id = $table->insertGetId($values + ['project_id' => $project]);
+
+            return [['id' => $id, 'revision' => 1], true];
+        }
+        $query = $table->where(['project_id' => $project, 'id' => $milestone]);
+        $old = (clone $query)->first();
+        abort_if($old === null, 404);
+        abort_unless($old->revision === (int) $input['revision'], 409);
+        DB::table('design_special_milestone_history')->insert(['milestone_id' => $milestone, 'actor_id' => $current->user->id,
+            'designer_id' => $old->designer_id, 'title' => $old->title, 'target' => $old->target, 'revision' => $old->revision, 'reason' => $input['reason'], 'created_at' => now()]);
+        abort_if($old->status === DesignMilestoneStatus::Completed->value, 409);
+        $revision = $old->revision + 1;
+        DB::table('design_milestone_allocations')->where('milestone_id', $milestone)->whereNull('released_at')
+            ->where('work_date', '>', now('Asia/Jakarta')->toDateString())->update(['released_at' => now()]);
+        $query->update($values + ['revision' => $revision, 'status' => DesignMilestoneStatus::Planned->value, 'estimated_minutes' => null]);
+
+        return [['id' => $milestone, 'revision' => $revision], false];
+    }
+
+    public function milestoneAction(PortalActor $current, int $project, int $milestone, string $action, PortalDesignPlanning $planning, Closure $validate): array
+    {
+        abort_unless($current->state === PortalAccessState::Completed && ($action === 'estimate' || $this->leader($current)), 403);
+        $work = $this->work($project, lock: true);
+        abort_unless($work->kind === 'big_project', 404);
+        abort_if($work->closed_at !== null, 409);
+        $query = DB::table('design_special_milestones')->where(['project_id' => $project, 'id' => $milestone]);
+        $item = (clone $query)->lockForUpdate()->first();
+        abort_if($item === null, 404);
+        $input = $validate();
+        if ($action === 'estimate') {
+            abort_unless($item->designer_id === $current->user->id && $this->designer($item->designer_id), 403);
+        }
+        abort_unless($item->revision === (int) $input['revision'], 409);
+        $revision = $item->revision + 1;
+        if ($action === 'estimate') {
+            abort_unless(in_array($item->status, [DesignMilestoneStatus::Planned->value, DesignMilestoneStatus::Estimated->value], true), 409);
+            $changes = ['status' => DesignMilestoneStatus::Estimated->value, 'estimated_minutes' => (int) $input['minutes']];
+        } elseif ($action === 'confirm') {
+            abort_unless($item->status === DesignMilestoneStatus::Estimated->value && $item->target !== null && $item->designer_id !== null && $this->designer($item->designer_id), 409);
+            $planning->lockDesigner($item->designer_id);
+            $slots = $planning->revisionSlots($item->designer_id, $item->estimated_minutes, true);
+            abort_if($slots === [] || array_key_last($slots) > $item->target, 409, 'Confirmed hours do not fit before the target.');
+            foreach ($slots as $day => $minutes) {
+                DB::table('design_milestone_allocations')->insert(['milestone_id' => $milestone, 'revision' => $revision,
+                    'designer_id' => $item->designer_id, 'work_date' => $day, 'minutes' => $minutes]);
+            }
+            $changes = ['status' => DesignMilestoneStatus::Confirmed->value];
+        } else {
+            abort_unless($action === 'finish' && $item->status === DesignMilestoneStatus::Confirmed->value, 409);
+            DB::table('design_milestone_allocations')->where('milestone_id', $milestone)->whereNull('released_at')
+                ->where('work_date', '>', now('Asia/Jakarta')->toDateString())->update(['released_at' => now()]);
+            $changes = ['status' => DesignMilestoneStatus::Completed->value];
+        }
+        $query->update($changes + ['revision' => $revision]);
+
+        return ['status' => $changes['status'], 'revision' => $revision];
     }
 }

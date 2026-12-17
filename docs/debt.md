@@ -67,3 +67,4 @@ Untuk memverifikasi jumlah tabel aktual, boot Laravel pada profil testing dengan
 - **BE-02 · Design output.** Validasi unggahan output tetap sesudah lock task dan verifikasi penugasan. [Workflow output](../app/Services/Design/DesignOutputs.php)
 - **BE-02 · Design review dan estimasi revisi.** Kedua review memeriksa akses dan lock task sebelum validasi. Estimasi tetap mengunci designer dan task sebelum validasi. [Workflow review](../app/Services/Design/DesignOutputReviews.php)
 - **BE-02 · Design pekerjaan khusus.** Validasi pembuatan, keputusan CEO, dan penutupan tetap berjalan setelah pemeriksaan sesi, akses, atau lock proyek yang relevan. [Workflow proyek](../app/Services/Design/SpecialDesignWork.php)
+- **BE-02 · Design milestone.** Validasi tetap berjalan setelah pemeriksaan akses dan lock proyek atau milestone. Estimasi memeriksa penugasan designer setelah validasi. [Workflow proyek](../app/Services/Design/SpecialDesignWork.php)
