@@ -11,7 +11,7 @@ use App\Services\Portal\PortalRole;
 use App\Services\Portal\PortalSession;
 use App\Services\Retail\ManageRetailKvTasks;
 use App\Services\Retail\RetailKvAccess;
-use App\Services\Retail\RetailKvEvents;
+use App\Services\Retail\RetailKvFiles;
 use App\Services\Retail\RetailKvPerformance;
 use App\Services\Retail\RetailKvStatus;
 use App\Services\Retail\UpdateRetailKvStatus;
@@ -27,7 +27,7 @@ final class RetailKvController
         private PortalSession $sessions,
         private PortalAccountAccess $accounts,
         private ManageRetailKvTasks $changes,
-        private RetailKvEvents $events,
+        private RetailKvFiles $files,
         private RetailKvPerformance $performanceReport,
         private UpdateRetailKvStatus $statusChanges,
         private RetailKvAccess $access,
@@ -60,114 +60,45 @@ final class RetailKvController
 
     public function show(Request $request, int $task): JsonResponse
     {
-        $row = $this->access->visible($this->sessions->currentActor($request)->toSessionArray())->find($task);
-        abort_if($row === null, 404);
-        $row->people = DB::table('retail_kv_people')->where('task_id', $task)->orderBy('role')->orderBy('user_id')->get(['user_id', 'role']);
-        $row->files = DB::table('retail_kv_files')->where('task_id', $task)->orderBy('id')->get(['id', 'kind', 'version', 'name', 'mime_type', 'created_at']);
-        $row->history = DB::table('retail_kv_events')->where('task_id', $task)->orderBy('id')->get(['actor_id', 'type', 'details', 'created_at'])
-            ->map(function (object $event): object {
-                $event->details = json_decode($event->details, true, flags: JSON_THROW_ON_ERROR);
-
-                return $event;
-            });
-
-        return response()->json($row);
+        return response()->json($this->access->details($this->sessions->currentActor($request), $task));
     }
 
     public function upload(Request $request, int $task): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $task): JsonResponse {
-            $row = $this->access->visible($current->toSessionArray())->where('id', $task)->lockForUpdate()->first();
-            abort_if($row === null, 404);
-            $data = $request->validate(['key' => ['required', 'uuid'], 'kind' => ['required', 'in:support,draft,design,proof'], 'file' => ['required', 'file']]);
-            $actor = $current->user->id;
-            $manager = $current->role === PortalRole::Manager;
-            $assigned = DB::table('retail_kv_people')->where(['task_id' => $task, 'user_id' => $actor, 'role' => 'designer'])->exists();
-            $canUpload = match ($data['kind']) {
-                'support' => $manager,
-                'proof' => in_array($current->roleValue(), CreativeRoleGroups::CREATIVE_LEADERS, true),
-                default => $assigned && $current->role === PortalRole::CreativeDesigner,
-            };
-            abort_unless($canUpload, 403);
-            $file = $data['file'];
-            $name = $file->getClientOriginalName();
-            abort_if($name === '' || mb_strlen($name) > 255 || preg_match('/[\x00-\x1f\x7f]/', $name), 422, 'The file name is invalid.');
-            $bytes = file_get_contents($file->getRealPath());
-            abort_if($bytes === false || $bytes === '', 422);
-            $key = ['task_id' => $task, 'upload_key' => strtolower($data['key'])];
-            $hash = hash('sha256', $bytes);
-            $existing = DB::table('retail_kv_files')->where($key)->lockForUpdate()->first();
-            if ($existing !== null) {
-                abort_unless($existing->uploader_id === $actor && $existing->kind === $data['kind'] && hash_equals($existing->content_hash, $hash)
-                    && $existing->name === $name, 409);
-                $stored = base64_decode($existing->encoded_contents, true);
-                abort_unless($stored !== false && hash_equals($existing->content_hash, hash('sha256', $stored)), 409, 'The stored file failed its integrity check.');
+        return $this->sessions->transactionAsActor($request, function (PortalActor $actor) use ($request, $task): JsonResponse {
+            [$file, $created] = $this->files->upload($actor, $task, fn () => $request->validate(['key' => ['required', 'uuid'], 'kind' => ['required', 'in:support,draft,design,proof'], 'file' => ['required', 'file']]));
 
-                return response()->json(['id' => $existing->id, 'version' => $existing->version]);
-            }
-            abort_if($row->status === RetailKvStatus::Cancelled->value || ($row->status === RetailKvStatus::Sent->value && $data['kind'] !== 'proof'), 409);
-            abort_if($data['kind'] === 'draft' && $row->status !== RetailKvStatus::Pending->value, 409);
-            abort_if($data['kind'] === 'design' && ! in_array($row->status, [RetailKvStatus::Designing->value, RetailKvStatus::DesignApproved->value], true), 409);
-            $last = DB::table('retail_kv_files')->where(['task_id' => $task, 'kind' => $data['kind']])->orderByDesc('version')->lockForUpdate()->value('version');
-            $version = 1 + (int) $last;
-            $id = DB::table('retail_kv_files')->insertGetId($key + [
-                'uploader_id' => $actor, 'kind' => $data['kind'], 'version' => $version,
-                'name' => $name, 'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
-                'encoded_contents' => base64_encode($bytes), 'content_hash' => $hash, 'created_at' => now(),
-            ]);
-            $this->events->record($task, $actor, 'file_uploaded', ['file_id' => $id, 'kind' => $data['kind'], 'version' => $version]);
-
-            return response()->json(['id' => $id, 'version' => $version], 201);
+            return response()->json($file, $created ? 201 : 200);
         });
     }
 
     public function file(Request $request, int $task, int $file): Response
     {
-        abort_unless($this->access->visible($this->sessions->currentActor($request)->toSessionArray())->where('id', $task)->exists(), 404);
-        $row = DB::table('retail_kv_files')->where('task_id', $task)->find($file);
-        abort_if($row === null, 404);
-
-        $bytes = base64_decode($row->encoded_contents, true);
-        abort_if($bytes === false || ! hash_equals($row->content_hash, hash('sha256', $bytes)), 500, 'The stored file failed its integrity check.');
+        [$bytes, $mime] = $this->files->download($this->sessions->currentActor($request), $task, $file);
 
         return response($bytes, 200, [
-            'Content-Type' => $row->mime_type, 'Content-Disposition' => 'attachment',
+            'Content-Type' => $mime, 'Content-Disposition' => 'attachment',
             'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
     public function status(Request $request, int $task): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $task): JsonResponse {
-            $this->leader($current);
-            $row = DB::table('retail_kv_tasks')->where('id', $task)->lockForUpdate()->first();
-            abort_if($row === null, 404);
-            $data = $request->validate([
+        return $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => response()->json(
+            $this->statusChanges->change($actor, $task, fn () => $request->validate([
                 'key' => ['required', 'uuid'], 'status' => ['required', 'in:'.implode(',', array_column(RetailKvStatus::cases(), 'value'))],
                 'file_id' => ['required_if:status,draft_approved,design_approved,sent', 'integer'],
                 'occurred_at' => ['required_if:status,draft_approved,design_approved,sent', 'date_format:Y-m-d H:i:s'],
                 'note' => ['required_if:status,pending,cancelled', 'nullable', 'string', 'max:1000'],
-            ]);
-
-            return response()->json(['status' => $this->statusChanges->update($task, $row, $current->user->id, $data)]);
-        });
+            ])),
+        ));
     }
 
     public function deadline(Request $request, int $task): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $task): JsonResponse {
-            $this->leader($current);
-            $row = DB::table('retail_kv_tasks')->where('id', $task)->lockForUpdate()->first();
-            abort_if($row === null, 404);
-            abort_if(in_array($row->status, [RetailKvStatus::Sent->value, RetailKvStatus::Cancelled->value], true), 409);
-            $data = $request->validate(['deadline' => ['required', 'date_format:Y-m-d'], 'note' => ['required', 'string', 'max:1000']]);
-            if ($row->deadline !== $data['deadline']) {
-                DB::table('retail_kv_tasks')->where('id', $task)->update(['deadline' => $data['deadline'], 'updated_at' => now()]);
-                $this->events->record($task, $current->user->id, 'deadline_changed', ['previous' => $row->deadline, 'current' => $data['deadline'], 'note' => $data['note']]);
-            }
-
-            return response()->json(['deadline' => $data['deadline']]);
-        });
+        return $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => response()->json(
+            $this->statusChanges->changeDeadline($actor, $task, fn () => $request->validate(['deadline' => ['required', 'date_format:Y-m-d'], 'note' => ['required', 'string', 'max:1000']])),
+        ));
     }
 
     public function reportAccess(Request $request, int $account): Response
@@ -227,10 +158,5 @@ final class RetailKvController
                 'cc' => ['sometimes', 'array', 'list'], 'cc.*' => ['required', 'integer', 'distinct'],
             ])),
         ]));
-    }
-
-    private function leader(PortalActor $current): void
-    {
-        abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), CreativeRoleGroups::CREATIVE_LEADERS, true), 403);
     }
 }

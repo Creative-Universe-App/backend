@@ -2,6 +2,9 @@
 
 namespace App\Services\Retail;
 
+use App\Services\Portal\PortalAccessState;
+use App\Services\Portal\PortalActor;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 final class UpdateRetailKvStatus
@@ -53,5 +56,35 @@ final class UpdateRetailKvStatus
         $this->events->record($task, $actor, 'status', ['key' => $key, 'from' => $row->status, 'payload' => $payload]);
 
         return $payload['status'];
+    }
+
+    public function change(PortalActor $current, int $task, Closure $validate): array
+    {
+        $this->leader($current);
+        $row = DB::table('retail_kv_tasks')->where('id', $task)->lockForUpdate()->first();
+        abort_if($row === null, 404);
+        $data = $validate();
+
+        return ['status' => $this->update($task, $row, $current->user->id, $data)];
+    }
+
+    public function changeDeadline(PortalActor $current, int $task, Closure $validate): array
+    {
+        $this->leader($current);
+        $row = DB::table('retail_kv_tasks')->where('id', $task)->lockForUpdate()->first();
+        abort_if($row === null, 404);
+        abort_if(in_array($row->status, [RetailKvStatus::Sent->value, RetailKvStatus::Cancelled->value], true), 409);
+        $data = $validate();
+        if ($row->deadline !== $data['deadline']) {
+            DB::table('retail_kv_tasks')->where('id', $task)->update(['deadline' => $data['deadline'], 'updated_at' => now()]);
+            $this->events->record($task, $current->user->id, 'deadline_changed', ['previous' => $row->deadline, 'current' => $data['deadline'], 'note' => $data['note']]);
+        }
+
+        return ['deadline' => $data['deadline']];
+    }
+
+    private function leader(PortalActor $current): void
+    {
+        abort_unless($current->state === PortalAccessState::Completed && $current->isCreativeLeader(), 403);
     }
 }
