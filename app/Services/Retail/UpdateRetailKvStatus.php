@@ -21,29 +21,29 @@ final class UpdateRetailKvStatus
             return $row->status;
         }
         $allowed = match ($row->status) {
-            'pending' => ['draft_approved', 'cancelled'],
-            'draft_approved' => ['pending', 'designing', 'cancelled'],
-            'designing' => ['design_approved', 'cancelled'],
-            'design_approved' => ['designing', 'design_approved', 'sent', 'cancelled'],
+            RetailKvStatus::Pending->value => [RetailKvStatus::DraftApproved->value, RetailKvStatus::Cancelled->value],
+            RetailKvStatus::DraftApproved->value => [RetailKvStatus::Pending->value, RetailKvStatus::Designing->value, RetailKvStatus::Cancelled->value],
+            RetailKvStatus::Designing->value => [RetailKvStatus::DesignApproved->value, RetailKvStatus::Cancelled->value],
+            RetailKvStatus::DesignApproved->value => [RetailKvStatus::Designing->value, RetailKvStatus::DesignApproved->value, RetailKvStatus::Sent->value, RetailKvStatus::Cancelled->value],
             default => [],
         };
         abort_unless(in_array($payload['status'], $allowed, true), 409);
-        abort_if($row->status === 'design_approved' && $payload['status'] === 'designing' && ! filled($payload['note']), 422);
+        abort_if($row->status === RetailKvStatus::DesignApproved->value && $payload['status'] === RetailKvStatus::Designing->value && ! filled($payload['note']), 422);
         $changes = ['status' => $payload['status'], 'updated_at' => now()];
-        if (in_array($payload['status'], ['draft_approved', 'design_approved', 'sent'], true)) {
-            $kind = $payload['status'] === 'draft_approved' ? 'draft' : 'design';
+        if (in_array($payload['status'], [RetailKvStatus::DraftApproved->value, RetailKvStatus::DesignApproved->value, RetailKvStatus::Sent->value], true)) {
+            $kind = $payload['status'] === RetailKvStatus::DraftApproved->value ? 'draft' : 'design';
             $file = DB::table('retail_kv_files')->where(['task_id' => $task, 'kind' => $kind])->orderByDesc('version')->lockForUpdate()->first();
             abort_unless($file !== null && $file->id === $payload['file_id'], 409);
             $bytes = base64_decode($file->encoded_contents, true);
             abort_unless($bytes !== false && hash_equals($file->content_hash, hash('sha256', $bytes)), 409, 'The reviewed file failed its integrity check.');
             abort_if($payload['occurred_at'] < $file->created_at || $payload['occurred_at'] > now()->toDateTimeString(), 422);
-            if ($payload['status'] === 'design_approved') {
+            if ($payload['status'] === RetailKvStatus::DesignApproved->value) {
                 $changes['approved_file_id'] = $file->id;
             }
-            if ($payload['status'] === 'sent') {
+            if ($payload['status'] === RetailKvStatus::Sent->value) {
                 abort_unless($row->approved_file_id === $file->id, 409);
                 $approval = DB::table('retail_kv_events')->where(['task_id' => $task, 'type' => 'status'])
-                    ->where('details->payload->status', 'design_approved')->orderByDesc('id')->lockForUpdate()->first();
+                    ->where('details->payload->status', RetailKvStatus::DesignApproved->value)->orderByDesc('id')->lockForUpdate()->first();
                 $approvedAt = $approval === null ? null : json_decode($approval->details, true, flags: JSON_THROW_ON_ERROR)['payload']['occurred_at'];
                 abort_unless($approvedAt !== null && $payload['occurred_at'] >= $approvedAt, 409);
                 $changes['sent_at'] = $payload['occurred_at'];
