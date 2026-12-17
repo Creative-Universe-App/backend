@@ -99,13 +99,7 @@ final class PortalSession
             $request->session()->put([self::TOKEN => $newToken, self::LIMITED => false]);
         }
 
-        return new PortalActor(
-            $user,
-            $device,
-            $provider,
-            PortalAccessState::from($state),
-            $role === null ? null : (PortalRole::tryFrom($role) ?? $role),
-        );
+        return PortalActor::fromSessionArray(compact('user', 'device', 'provider', 'state', 'role'));
     }
 
     public function hasRejectedOnboarding(Request $request): bool

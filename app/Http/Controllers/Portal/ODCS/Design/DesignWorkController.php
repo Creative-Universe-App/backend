@@ -60,7 +60,7 @@ final class DesignWorkController
     public function decideUrgent(Request $request, int $design): JsonResponse
     {
         return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), CreativeRoleGroups::CREATIVE_LEADERS, true), 403);
+            abort_unless($current->state === PortalAccessState::Completed && $current->isCreativeLeader(), 403);
             $input = $request->validate(['decision' => ['required', 'in:move,after_next,reject'],
                 'position' => ['required_if:decision,move', 'prohibited_unless:decision,move', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:1000']]);
             $designer = $this->access->task($design)->designer_id;
@@ -104,7 +104,7 @@ final class DesignWorkController
     public function reassign(Request $request, int $design): JsonResponse
     {
         return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), CreativeRoleGroups::CREATIVE_LEADERS, true), 403);
+            abort_unless($current->state === PortalAccessState::Completed && $current->isCreativeLeader(), 403);
             $input = $request->validate(['key' => ['required', 'uuid'], 'expected_designer' => ['required', 'integer', 'min:1'],
                 'designer_id' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'in:leave,illness']]);
 
@@ -115,7 +115,7 @@ final class DesignWorkController
     public function submitOutput(Request $request, int $design): JsonResponse
     {
         return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            $task = $this->access->lockAssignedTask($current->toSessionArray(), $design);
+            $task = $this->access->lockAssignedTask($current, $design);
             $input = $request->validate(['key' => ['required', 'uuid'], 'output' => ['required', 'string', 'max:10000'],
                 'file' => ['sometimes', 'required', 'file', 'max:10240', 'mimes:png,jpg,jpeg,webp,pdf,txt']]);
             $file = $input['file'] ?? null;
@@ -171,7 +171,7 @@ final class DesignWorkController
     {
         return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
             $this->planning->lockDesigner($current->user->id);
-            $task = $this->access->lockAssignedTask($current->toSessionArray(), $design);
+            $task = $this->access->lockAssignedTask($current, $design);
             $input = $request->validate([
                 'version' => ['required', 'integer', 'min:1'],
                 'minutes' => ['required', 'integer', 'min:1', 'max:37800'],
@@ -286,7 +286,7 @@ final class DesignWorkController
         if (in_array($current->roleValue(), [PortalRole::Admin->value, ...CreativeRoleGroups::CREATIVE_LEADERS], true)) {
             return $this->access->task($design);
         }
-        $row = $this->access->visible($current->toSessionArray())->where('requests.id', $design)->first(['requests.*', 'drafts.user_id']);
+        $row = $this->access->visible($current)->where('requests.id', $design)->first(['requests.*', 'drafts.user_id']);
         abort_if($row === null, 404);
 
         return $row;

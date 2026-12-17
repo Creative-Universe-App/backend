@@ -2,12 +2,15 @@
 
 namespace App\Services\Design;
 
+use App\Services\Portal\PortalAccessState;
+use App\Services\Portal\PortalActor;
+use App\Services\Portal\PortalRole;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class PortalDesignRequestAccess
 {
-    public const DESIGNER_ROLES = ['creative_designer', 'spv'];
+    public const DESIGNER_ROLES = [PortalRole::CreativeDesigner->value, PortalRole::Spv->value];
 
     public function requests(): Builder
     {
@@ -23,30 +26,31 @@ final class PortalDesignRequestAccess
         return $row;
     }
 
-    public function lockAssignedTask(array $current, int $design): object
+    public function lockAssignedTask(PortalActor|array $current, int $design): object
     {
-        abort_unless($current['state'] === 'completed' && in_array($current['role'], self::DESIGNER_ROLES, true), 403);
+        $current = $this->completedActor($current);
+        abort_unless(in_array($current->roleValue(), self::DESIGNER_ROLES, true), 403);
         $task = $this->task($design, lock: true);
-        abort_unless($task->designer_id === $current['user']->id, 404);
+        abort_unless($task->designer_id === $current->user->id, 404);
 
         return $task;
     }
 
-    public function supervised(array $current): Builder
+    public function supervised(PortalActor|array $current): Builder
     {
-        abort_unless($current['state'] === 'completed' && in_array($current['role'], ['manager', 'spv'], true), 403);
+        abort_unless($this->completedActor($current)->isCreativeLeader(), 403);
 
         return $this->requests();
     }
 
-    public function visible(array $current): Builder
+    public function visible(PortalActor|array $current): Builder
     {
-        abort_unless($current['state'] === 'completed', 403);
-        $actor = $current['user']->id;
+        $current = $this->completedActor($current);
+        $actor = $current->user->id;
 
         return $this->requests()->where(function (Builder $query) use ($actor, $current): void {
             $query->where('drafts.user_id', $actor);
-            if (in_array($current['role'], self::DESIGNER_ROLES, true)) {
+            if (in_array($current->roleValue(), self::DESIGNER_ROLES, true)) {
                 $query->orWhere('requests.designer_id', $actor);
             }
         });
@@ -55,6 +59,19 @@ final class PortalDesignRequestAccess
     public function openRequestsFor(int $designer): array
     {
         return DB::table('design_requests')->where('designer_id', $designer)
-            ->whereNotIn('status', ['completed', 'cancelled'])->pluck('id')->all();
+            ->whereNotIn('status', [DesignRequestStatus::Completed->value, DesignRequestStatus::Cancelled->value])->pluck('id')->all();
+    }
+
+    private function completedActor(PortalActor|array $actor): PortalActor
+    {
+        if (is_array($actor)) {
+            abort_unless($actor['state'] === PortalAccessState::Completed->value, 403);
+
+            return PortalActor::fromSessionArray($actor);
+        }
+
+        abort_unless($actor->state === PortalAccessState::Completed, 403);
+
+        return $actor;
     }
 }

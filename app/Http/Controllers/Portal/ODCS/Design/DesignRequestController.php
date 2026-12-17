@@ -8,7 +8,6 @@ use App\Services\Design\PortalDesignBriefs;
 use App\Services\Design\PortalDesignPlanning;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Notifications\PortalNotificationStore;
-use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccessState;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
@@ -35,7 +34,7 @@ final class DesignRequestController
     {
         $current = $this->sessions->currentActor($request);
         $status = $request->validate(['status' => ['sometimes', 'required', Rule::in(array_column(DesignRequestStatus::cases(), 'value'))]])['status'] ?? null;
-        $list = $this->withBrief($this->access->visible($current->toSessionArray()))
+        $list = $this->withBrief($this->access->visible($current))
             ->when($status !== null, fn (Builder $query) => $query->where('requests.status', $status))
             ->orderByDesc('requests.id')->paginate(25, ['requests.id', 'requests.status', 'requests.designer_id', 'briefs.title', 'requests.target_date']);
 
@@ -219,7 +218,7 @@ final class DesignRequestController
     public function decideTargetChange(Request $request, int $design, int $change): JsonResponse
     {
         return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design, $change): JsonResponse {
-            abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), CreativeRoleGroups::CREATIVE_LEADERS, true), 403);
+            abort_unless($current->state === PortalAccessState::Completed && $current->isCreativeLeader(), 403);
             $decision = $request->validate(['decision' => ['required', 'in:approved,rejected']])['decision'];
             $task = $this->find($design, lock: true);
             $row = DB::table('design_target_changes')->where(['id' => $change, 'design_request_id' => $design])->first();
@@ -298,7 +297,7 @@ final class DesignRequestController
     {
         $current = $this->sessions->currentActor($request);
 
-        return $this->find($design, $this->access->visible($current->toSessionArray()));
+        return $this->find($design, $this->access->visible($current));
     }
 
     private function result(object $row, int $status = 200, array $extra = []): JsonResponse

@@ -14,6 +14,25 @@ final readonly class PortalActor
         public PortalRole|string|null $role,
     ) {}
 
+    /** @param array{user: User, device: int, provider: string, state: string, role: ?string} $session */
+    public static function fromSessionArray(array $session): self
+    {
+        $role = $session['role'];
+
+        return new self(
+            $session['user'],
+            $session['device'],
+            $session['provider'],
+            PortalAccessState::from($session['state']),
+            $role === null ? null : (PortalRole::tryFrom($role) ?? $role),
+        );
+    }
+
+    public function isCreativeLeader(): bool
+    {
+        return in_array($this->roleValue(), CreativeRoleGroups::CREATIVE_LEADERS, true);
+    }
+
     public function roleValue(): ?string
     {
         // MySQL can return a noncanonical spelling from a case-insensitive role lookup.

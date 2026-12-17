@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Portal\ODCS\Design;
 use App\Services\Design\DesignMilestoneStatus;
 use App\Services\Design\PortalDesignPlanning;
 use App\Services\Design\PortalDesignRequestAccess;
-use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccessState;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
@@ -239,7 +238,7 @@ final class SpecialWorkController
 
     private function leader(PortalActor $current): bool
     {
-        return $current->state === PortalAccessState::Completed && in_array($current->roleValue(), CreativeRoleGroups::CREATIVE_LEADERS, true);
+        return $current->state === PortalAccessState::Completed && $current->isCreativeLeader();
     }
 
     private function designer(int $id): bool

@@ -16,16 +16,19 @@ class DashboardTest extends TestCase
     public function test_leadership_design_supervision_is_read_only_and_consistent(): void
     {
         $this->setUpPortal();
-        $manager = $this->submitCreative('manager', 'employee-one');
-        $spv = $this->submitCreative('spv', 'employee-two');
+        $leaders = [
+            'manager' => $this->submitCreative('manager', 'employee-one'),
+            'spv' => $this->submitCreative('spv', 'employee-two'),
+        ];
         $designer = $this->submitCreative('designer', 'employee-three');
         $this->login('admin', 'sample-admin');
-        $this->approve('admin', $manager, 'manager')->assertOk();
-        $this->approve('admin', $spv, 'spv')->assertOk();
+        foreach ($leaders as $role => $account) {
+            $this->approve('admin', $account, $role)->assertOk();
+        }
         $this->approve('admin', $designer, 'creative_designer')->assertOk();
         $dashboard = '/api/portal/dashboard/leadership';
         $list = "$dashboard/design";
-        foreach (['manager', 'spv'] as $leader) {
+        foreach (array_keys($leaders) as $leader) {
             $this->requestFrom($leader, 'GET', $dashboard)->assertOk()->assertJsonPath('design.status', 'available')->assertJsonPath('design.total', 0);
             $this->requestFrom($leader, 'GET', $list)->assertOk()->assertJsonPath('total', 0);
         }
@@ -40,7 +43,7 @@ class DashboardTest extends TestCase
             $this->requestFrom('spv', 'GET', "/api/portal/odcs/production/requests/$production")->assertNotFound();
         }
         $this->requestFrom('spv', 'GET', '/api/portal/odcs/production/requests')->assertOk()->assertJsonPath('total', 0);
-        foreach (['manager', 'spv'] as $leader) {
+        foreach (array_keys($leaders) as $leader) {
             $this->requestFrom($leader, 'GET', $dashboard)->assertOk()->assertJsonPath('design.total', 1)->assertJsonPath('design.destination', $list);
             $this->requestFrom($leader, 'GET', $list)->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $id)
                 ->assertJsonMissingPath('data.0.brief')->assertJsonMissingPath('data.0.destination')->assertDontSee('secret brief');
@@ -50,7 +53,7 @@ class DashboardTest extends TestCase
         }
         $this->requestFrom('designer', 'GET', $list)->assertForbidden();
         $this->requestFrom('admin', 'GET', $list)->assertForbidden();
-        DB::table('user_roles')->where('user_id', $manager)->update(['role' => 'member']);
+        DB::table('user_roles')->where('user_id', $leaders['manager'])->update(['role' => 'member']);
         $this->requestFrom('manager', 'GET', $list)->assertForbidden();
         $this->requestFrom('manager', 'GET', $dashboard)->assertForbidden();
         DB::listen(function ($event): void {
