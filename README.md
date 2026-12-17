@@ -142,16 +142,11 @@ Gunakan [Knowledge Base](../docs/README.md) untuk kebutuhan lintas repo, keputus
 
 ## Dokumentasi teknis
 
-Operasi internal Design memakai `projectWorkSlots()` untuk proyeksi slot dan `linkResumedSession()` untuk menautkan jeda ke sesi lanjutan. Support dan Notifications memakai `reviewableTickets()` untuk membatasi tiket login yang dapat ditinjau. Handler `advanceReadCheckpoint()` memajukan posisi baca percakapan.
-
-`RequireLocalDevelopmentProfile` memeriksa profil loopback dan driver sesi, dengan daftar route terbatas untuk MySQL development. `LocalPortalAccounts` mengenali identitas lokal `dev-portal:`, sementara `DeviceSessionRegistry` mengelola sesi perangkat untuk profil yang memakainya.
-
-Portal dan Fixtures masing-masing punya `LoginTicketController` untuk tiket login dan `MemberProfileController` untuk profil anggota Creative Space. Di Portal, `ProductionRequestController` menangani pengajuan produksi dan `SpecialWorkController` menangani pekerjaan khusus Design.
-
-Ikuti route profil ke controller pada folder profil dan domain terkait. Cari operasi bisnis yang dipakai bersama di [app/Services](app/Services/) dan regresinya di [tests/Feature](tests/Feature/). Untuk contoh alur, lihat [akses KV Retail](app/Services/Retail/RetailKvAccess.php), [tujuan notifikasi](app/Services/Notifications/NotificationDestination.php), dan [mulai kerja Design](app/Services/Design/StartDesignWork.php).
-
-- [Backend Architecture Standard](docs/architecture.md) · Acuan organisasi layer, domain, dependency, route, data, dan test.
-- [Backend Naming Standard](docs/naming.md) · Acuan penamaan semantik untuk source code, folder, route, dan identifier data.
+- [Peta domain](docs/domains.md) · Route, controller, service, tabel, dan tes menurut profil.
+- [Resep endpoint](docs/recipes.md) · Registrasi route, akses, validasi, workflow, dan verifikasi.
+- [Register utang teknis](docs/debt.md) · Baseline audit, dampak, status, dan pemilik keputusan.
+- [Backend Architecture Standard](docs/architecture.md) · Organisasi layer, domain, dependency, route, data, dan test.
+- [Backend Naming Standard](docs/naming.md) · Penamaan source code, folder, route, dan identifier data.
 
 Perbarui petunjuk lokal dan peta route di README ketika entry point atau profil berubah. Untuk perubahan kontrak atau migrasi, perbarui dokumen topik yang sudah ada. Jika detail yang dibutuhkan pembaca belum punya tempat, tambahkan halaman per domain di `docs/` pada repo ini dan tautkan dari README. Tautkan route, migrasi dan feature test yang membuktikan perilaku.
 

@@ -1,0 +1,56 @@
+# Register utang teknis backend
+
+Baseline kode diukur pada `59d4fdae7715a3ea826e660c07c8554729e02f73`. PHPUnit Unit dan Feature pada profil `phpunit.xml` lulus dengan **154 tes dan 3.891 asersi**. Pint melaporkan satu file. Gunakan [standar arsitektur](architecture.md) dan [tata kelola](../../docs/GOVERNANCE.md) untuk menilai setiap perubahan.
+
+Status **Terbuka** berarti temuan masih berlaku. **Menunggu keputusan** berarti perubahan memerlukan persetujuan Project Owner. **Selesai** menyatakan target dokumentasi sudah tersedia pada revisi yang memuat register ini.
+
+| ID | Temuan dan dampak | Bukti baseline | Status | Pemilik keputusan |
+| --- | --- | --- | --- | --- |
+| BE-01 | Workflow tulis di controller membuat transaksi, locking, dan akses sulit ditelusuri bersama. | 264 `DB::table()` di controller Portal dan 447 di seluruh controller. Delapan target memiliki 250–325 baris. [DesignWorkController](../app/Http/Controllers/Portal/ODCS/Design/DesignWorkController.php) menjalankan keputusan urgent, perubahan antrean, dan replay. [StartDesignWork](../app/Services/Design/StartDesignWork.php) menjadi acuan service. | Terbuka · Fase 3 | Maintainer backend |
+| BE-02 | Validasi dan penolakan inline perlu dibaca sesuai urutan eksekusi. Perpindahan validasi ke FormRequest berpotensi mengubah error pertama. | Portal memiliki 119 `->validate()` dan 382 `abort*`. Seluruh controller memiliki 177 dan 588. Hitungan `abort*` mencakup `abort`, `abort_if` dan `abort_unless`. Ada 0 FormRequest. Pada `decideUrgent`, transaksi sesi dan pemeriksaan role mendahului validasi. | Terbuka · Fase 3. Perubahan prioritas error menunggu keputusan. | Maintainer backend. Project Owner untuk perubahan perilaku. |
+| BE-03 | Otorisasi tersebar antara controller dan akses domain. Perubahan harus mempertahankan pembeda profil, role, aksi dan objek. | Ada 0 kelas Policy. Implementasi memakai aturan akses seperti [PortalAccountAccess](../app/Services/Portal/PortalAccountAccess.php), [RetailKvAccess](../app/Services/Retail/RetailKvAccess.php), dan [PortalDesignRequestAccess](../app/Services/Design/PortalDesignRequestAccess.php). | Terbuka · evaluasi akses berulang pada Fase 2–3. | Maintainer backend |
+| BE-04 | Aktor berbentuk array dan literal role, state, dan status menyulitkan penelusuran nilai dan konsistensi akses. | [PortalSession](../app/Services/Portal/PortalSession.php) menghasilkan array. Controller Portal memuat 648 token `$current`, termasuk 329 akses berindeks. Seluruh `app` memuat 790 token. Ada 0 Enum. Grup literal manager/SPV muncul 9 kali di `app` dan tes, termasuk [definisi grup](../app/Services/Portal/CreativeRoleGroups.php). | Terbuka · Fase 2 | Maintainer backend. Project Owner jika pemetaan nilai tidak pasti. |
+| BE-05 | Jalur Fixtures memiliki controller, data, dan tes tersendiri. Pensiun prematur dapat menghilangkan cakupan yang belum punya pasangan Portal. | 15 kelas controller dan 1 trait, 3 file service, 10 file route, 15 file tes. Ada 14 nama migrasi bertanda `fixture`, dengan 13 migrasi yang membuat atau mengubah tabel berawalan itu. Grep menghasilkan 39 pola nama, terdiri dari 36 nama langsung dan 3 prefix dinamis. Migrasi bersih menghasilkan 42 tabel aktual. [Peta Fixtures](domains.md#fixtures) dan [gerbang Fixtures](../app/Http/Middleware/RequireLocalPortalFixture.php) memberi titik awal audit. | Terbuka · analisis Fase 4. Penghapusan menunggu keputusan. | Project Owner dan Maintainer backend |
+| BE-06 | Nama route yang kosong atau berhenti pada prefix grup menyulitkan referensi yang unik. Penamaan berpotensi memengaruhi pemanggil dan gerbang profil. | Dari 301 route, 41 memiliki nama spesifik, 25 memiliki salah satu dari lima nama prefix duplikat, dan 235 tanpa nama, termasuk route framework `/up`. [Gerbang development](../app/Http/Middleware/RequireLocalDevelopmentProfile.php) memeriksa nama route. | Menunggu keputusan terkait 25 nama prefix · Fase 5 | Project Owner dan Maintainer backend |
+| BE-07 | Empat class Design memakai prefix `Portal` dalam namespace yang sudah memuat konteks domain. Rename berisiko meninggalkan import atau referensi dinamis. | [PortalDesignBriefs](../app/Services/Design/PortalDesignBriefs.php), [PortalDesignPlanning](../app/Services/Design/PortalDesignPlanning.php), [PortalDesignRequestAccess](../app/Services/Design/PortalDesignRequestAccess.php), dan [PortalDesignTimer](../app/Services/Design/PortalDesignTimer.php). | Menunggu keputusan urutan rename terhadap aturan file lama · Fase 5 | Project Owner dan Maintainer backend |
+| BE-08 | README sebelumnya menyebut method internal tanpa peta domain, resep endpoint, atau register utang. | [Dokumentasi teknis README](../README.md#dokumentasi-teknis), [peta domain](domains.md), dan [resep endpoint](recipes.md). | Selesai · Fase 1 | Maintainer backend |
+| BE-09 | Pint global gagal pada baseline. | `vendor/bin/pint --test --cache-file=/dev/null` keluar 1 pada [RetailController Fixture](../app/Http/Controllers/Fixtures/Retail/RetailController.php). Aturan yang dilaporkan adalah `unary_operator_spaces`, `braces_position`, `not_operator_with_successor_space`, `single_line_empty_body`, dan `no_extra_blank_lines`. | Terbuka · catat pada baseline, jalankan Pint pada PHP yang disentuh. | Maintainer backend |
+| BE-10 | Pemodelan Eloquent, squash migrasi dan panjang nama indeks MySQL memerlukan kajian terpisah. | [Standar data](architecture.md#data-architecture) dan [profil uji MySQL](../README.md#workflow-dan-batas-http). | Menunggu persetujuan tertulis · Fase 6 | Project Owner dan Maintainer backend |
+
+## Ulangi pengukuran
+
+Jalankan dari root backend. Hitungan teks menghitung kemunculan, termasuk pemakaian baca dan tulis. Klasifikasikan query yang tersisa dengan inspeksi method saat menilai slice workflow.
+
+```sh
+git rev-parse HEAD
+for path in app/Http/Controllers/Portal app/Http/Controllers app; do
+  for pattern in 'DB::table\(' '->validate\(' '\babort\(' '\babort(_if|_unless)?\(' '\$current\b' '\$current\['; do
+    printf '%s %s ' "$path" "$pattern"
+    rg -o -- "$pattern" "$path" | wc -l
+  done
+done
+rg --files app/Http/Controllers/Portal -g '*.php' | xargs wc -l | sort -nr
+rg -n 'extends .*FormRequest|class .*Policy|^\s*enum\s+' app
+rg -U -o --no-filename "\[\s*'manager'\s*,\s*'spv'\s*,?\s*\]" app tests | wc -l
+rg -n '^(final class|class|trait) ' app/Http/Controllers/Fixtures
+for path in app/Services/Fixtures routes/portal routes/fixtures tests/Feature/Fixtures; do
+  rg --files "$path" -g '*.php' | wc -l
+done
+rg --files database/migrations | rg fixture | wc -l
+rg -l "Schema::(create|table)\('fixture_" database/migrations | wc -l
+rg -o --no-filename "Schema::create\('fixture_[a-z0-9_]+'\s*," database/migrations | sort -u | wc -l
+rg -n "Schema::create\('fixture_.*\." database/migrations
+rg --files app/Services/Design -g 'Portal*.php'
+php artisan route:list --json | php -r '
+    $routes = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);
+    $names = array_filter(array_column($routes, "name"));
+    $prefix = array_filter($names, fn ($name) => str_ends_with($name, "."));
+    print_r(["total" => count($routes), "specific" => count($names) - count($prefix),
+        "prefix_only" => count($prefix), "unnamed" => count($routes) - count($names)]);
+    print_r(array_filter(array_count_values($names), fn ($count) => $count > 1));
+'
+vendor/bin/phpunit --do-not-cache-result
+vendor/bin/pint --test --cache-file=/dev/null
+```
+
+Untuk memverifikasi jumlah tabel aktual, boot Laravel pada profil testing dengan SQLite `:memory:` dan jalankan migrasi serta query skema dalam proses PHP yang sama. Hitung tabel dengan `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 8) = 'fixture_'`. Tiga loop migrasi menambahkan masing-masing dua tabel untuk Video, Agenda Produksi, dan Retail.
