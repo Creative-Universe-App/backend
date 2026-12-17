@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Portal\ODCS\Design;
 
 use App\Services\Design\AcceptDesignBrief;
 use App\Services\Design\ChangeDesignTarget;
+use App\Services\Design\DesignBriefs;
 use App\Services\Design\DesignRequestStatus;
-use App\Services\Design\PortalDesignBriefs;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Portal\PortalActor;
 use App\Services\Portal\PortalSession;
@@ -20,7 +20,7 @@ final class DesignRequestController
         private PortalSession $sessions,
         private AcceptDesignBrief $acceptBrief,
         private PortalDesignRequestAccess $access,
-        private PortalDesignBriefs $briefs,
+        private DesignBriefs $briefs,
         private ChangeDesignTarget $targets,
     ) {}
 

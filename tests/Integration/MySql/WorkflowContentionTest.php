@@ -3,7 +3,7 @@
 namespace Tests\Integration\MySql;
 
 use App\Services\Design\AcceptDesignBrief;
-use App\Services\Design\PortalDesignBriefs;
+use App\Services\Design\DesignBriefs;
 use App\Services\Design\PortalDesignPlanning;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Support\ClaimSupportTicket;
@@ -134,7 +134,7 @@ class WorkflowContentionTest extends TestCase
             ];
             $draft['id'] = DB::table('design_request_drafts')->insertGetId($draft);
 
-            return app(PortalDesignBriefs::class)->newRequest((object) $draft, $owner);
+            return app(DesignBriefs::class)->newRequest((object) $draft, $owner);
         });
     }
 }

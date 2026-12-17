@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 
 final class DesignCancellations
 {
-    public function __construct(private PortalDesignTimer $timer, private PortalDesignBriefs $briefs, private PortalNotificationStore $notifications) {}
+    public function __construct(private PortalDesignTimer $timer, private DesignBriefs $briefs, private PortalNotificationStore $notifications) {}
 
     public function decide(int $design, int $cancellation, object $task, array $current, array $input): object
     {

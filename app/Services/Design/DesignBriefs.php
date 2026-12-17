@@ -8,7 +8,7 @@ use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-final class PortalDesignBriefs
+final class DesignBriefs
 {
     public function __construct(
         private PortalDesignPlanning $planning,

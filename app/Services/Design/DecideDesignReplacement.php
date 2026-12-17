@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 
 final class DecideDesignReplacement
 {
-    public function __construct(private PortalAccountAccess $accounts, private PortalDesignBriefs $briefs) {}
+    public function __construct(private PortalAccountAccess $accounts, private DesignBriefs $briefs) {}
 
     public function decide(int $design, int $proposal, object $task, int $actor, array $input): object
     {

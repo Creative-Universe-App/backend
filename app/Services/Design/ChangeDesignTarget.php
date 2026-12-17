@@ -12,7 +12,7 @@ final class ChangeDesignTarget
     public function __construct(
         private PortalDesignRequestAccess $access,
         private PortalDesignPlanning $planning,
-        private PortalDesignBriefs $briefs,
+        private DesignBriefs $briefs,
     ) {}
 
     public function update(PortalActor $current, int $design, Closure $validate): object
