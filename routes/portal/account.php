@@ -5,29 +5,29 @@ use App\Http\Controllers\Portal\Account\AccountLifecycleController;
 use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Support\Facades\Route;
 
-Route::get('api/portal/accounts', [AccountLifecycleController::class, 'index'])
+Route::get('api/portal/accounts', [AccountLifecycleController::class, 'index'])->name('portal.accounts.index')
     ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal');
 
-Route::get('api/portal/local-admins', [AccountController::class, 'localAdmins'])
+Route::get('api/portal/local-admins', [AccountController::class, 'localAdmins'])->name('portal.local-admins.index')
     ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal');
 
-Route::post('api/portal/accounts/{account}/reset-admin-password', [AccountController::class, 'resetAdminPassword'])
+Route::post('api/portal/accounts/{account}/reset-admin-password', [AccountController::class, 'resetAdminPassword'])->name('portal.accounts.reset-admin-password')
     ->whereNumber('account')->middleware([RequireLocalDevelopmentProfile::class.':app.development_portal',
         RequireLocalDevelopmentProfile::class.':app.development_password_change', 'throttle:5,1,portal-admin-reset']);
 
 Route::prefix('api/portal/accounts/{account}')->where(['account' => '[0-9]+'])
     ->middleware(RequireLocalDevelopmentProfile::class.':app.development_portal')
     ->controller(AccountLifecycleController::class)->group(function () {
-        Route::get('/', 'show');
-        Route::get('history', 'history');
-        Route::post('suspend', 'suspend');
-        Route::post('resume', 'resume');
-        Route::post('resign', 'resign');
-        Route::post('reactivate', 'reactivate');
-        Route::post('transfer', 'transfer');
-        Route::put('assessment-hrd', 'assessmentHrd');
-        Route::patch('name', 'correctMemberName');
-        Route::post('revoke-sessions', 'revokeSessions');
+        Route::get('/', 'show')->name('portal.accounts.show');
+        Route::get('history', 'history')->name('portal.accounts.history');
+        Route::post('suspend', 'suspend')->name('portal.accounts.suspend');
+        Route::post('resume', 'resume')->name('portal.accounts.resume');
+        Route::post('resign', 'resign')->name('portal.accounts.resign');
+        Route::post('reactivate', 'reactivate')->name('portal.accounts.reactivate');
+        Route::post('transfer', 'transfer')->name('portal.accounts.transfer');
+        Route::put('assessment-hrd', 'assessmentHrd')->name('portal.accounts.assessment-hrd');
+        Route::patch('name', 'correctMemberName')->name('portal.accounts.name.update');
+        Route::post('revoke-sessions', 'revokeSessions')->name('portal.accounts.revoke-sessions');
     });
 
 Route::patch('api/portal/account/department', [AccountLifecycleController::class, 'transferOwn'])
