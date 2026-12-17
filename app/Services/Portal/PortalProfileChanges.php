@@ -82,4 +82,21 @@ final class PortalProfileChanges
                 ? url('/api/portal/account/photo') : null,
         ];
     }
+
+    public function preferences(PortalActor $actor): array|object
+    {
+        $current = PortalAccountAccess::requireCompleted($actor);
+        $preferences = DB::table('user_preferences')->where('user_id', $current->user->id)->first(['theme', 'language_code']);
+
+        return $preferences ?? ['theme' => 'auto', 'language_code' => 'id'];
+    }
+
+    public function transferDepartments(PortalActor $actor): array
+    {
+        $current = PortalAccountAccess::requireCompleted($actor);
+        abort_unless($current->role === PortalRole::Member && $current->provider === 'doran', 403);
+
+        return ['departments' => DB::table('departments')->where('is_active', true)
+            ->where('code', '!=', 'creative')->orderBy('name')->get(['code', 'name'])];
+    }
 }

@@ -8,12 +8,10 @@ use App\Services\Portal\DeviceSessionRegistry;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
 use App\Services\Portal\PortalProfileChanges;
-use App\Services\Portal\PortalRole;
 use App\Services\Portal\PortalSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -82,19 +80,12 @@ final class AccountController
 
     public function preferences(Request $request): JsonResponse
     {
-        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
-        $preferences = DB::table('user_preferences')->where('user_id', $current->user->id)->first(['theme', 'language_code']);
-
-        return response()->json($preferences ?? ['theme' => 'auto', 'language_code' => 'id']);
+        return response()->json($this->profileChanges->preferences($this->sessions->currentActor($request)));
     }
 
     public function departments(Request $request): JsonResponse
     {
-        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
-        abort_unless($current->role === PortalRole::Member && $current->provider === 'doran', 403);
-
-        return response()->json(['departments' => DB::table('departments')->where('is_active', true)
-            ->where('code', '!=', 'creative')->orderBy('name')->get(['code', 'name'])]);
+        return response()->json($this->profileChanges->transferDepartments($this->sessions->currentActor($request)));
     }
 
     public function savePreferences(Request $request): JsonResponse
@@ -131,12 +122,7 @@ final class AccountController
 
     public function history(Request $request): JsonResponse
     {
-        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
-        $events = DB::table('auth_audit_events')->where('user_id', $current->user->id)
-            ->when($request->query('type') === 'sign-in', fn ($query) => $query->where('reason_code', 'signed_in'))
-            ->orderByDesc('id')->paginate(25, ['id', 'reason_code', 'provider', 'created_at']);
-
-        return response()->json($events);
+        return response()->json($this->devices->historyForActor($this->sessions->currentActor($request), fn () => $request->query('type') === 'sign-in'));
     }
 
     private function validateProfile(Request $request, array $rules): array

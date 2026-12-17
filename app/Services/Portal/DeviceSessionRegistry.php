@@ -5,6 +5,7 @@ namespace App\Services\Portal;
 use App\Models\User;
 use App\Services\Development\LocalPortalAccounts;
 use Closure;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -158,5 +159,15 @@ class DeviceSessionRegistry
         $user = $current->user->id;
         $this->revokeAllCredentials($user);
         $this->audit('portal_logout_all', $user, $current->provider);
+    }
+
+    public function historyForActor(PortalActor $actor, Closure $onlySignIns): LengthAwarePaginator
+    {
+        $current = PortalAccountAccess::requireCompleted($actor);
+        $events = DB::table('auth_audit_events')->where('user_id', $current->user->id)
+            ->when($onlySignIns(), fn ($query) => $query->where('reason_code', 'signed_in'))
+            ->orderByDesc('id')->paginate(25, ['id', 'reason_code', 'provider', 'created_at']);
+
+        return $events;
     }
 }
