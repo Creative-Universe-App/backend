@@ -4,6 +4,11 @@ namespace App\Services\Development;
 
 use App\Models\User;
 use App\Services\Portal\DeviceSessionRegistry;
+use App\Services\Portal\PortalAccountAccess;
+use App\Services\Portal\PortalActor;
+use App\Services\Portal\PortalRole;
+use Closure;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -152,5 +157,48 @@ class AdminIdentity
     private function subject(string $username): string
     {
         return 'dev-admin:'.$username;
+    }
+
+    public function changePortalPassword(PortalActor $current, Closure $validate): void
+    {
+        PortalAccountAccess::requireCompleted($current);
+        abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
+        $input = $validate();
+        foreach ($input as $value) {
+            if (strlen($value) > 72 || str_contains($value, "\0")) {
+                throw ValidationException::withMessages(['password' => 'Invalid password.']);
+            }
+        }
+        if (strlen($input['new_password']) < 12) {
+            throw ValidationException::withMessages(['new_password' => 'Password must have 12-72 bytes.']);
+        }
+        $this->changePassword($current->user->id, $current->device, $input['current_password'], $input['new_password']);
+    }
+
+    public function resetPortalPassword(PortalActor $current, int $account, Closure $validate): void
+    {
+        PortalAccountAccess::requireCompleted($current);
+        abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
+        $input = $validate();
+        if (strlen($input['new_password']) < 12 || strlen($input['new_password']) > 72 || str_contains($input['new_password'], "\0")) {
+            throw ValidationException::withMessages(['new_password' => 'Password must have 12-72 bytes.']);
+        }
+        $this->resetOtherAdmin($current->user->id, $account, $input['new_password'], $input['reason']);
+    }
+
+    public function localPortalAdmins(PortalActor $current, Closure $validate): LengthAwarePaginator
+    {
+        PortalAccountAccess::requireCompleted($current);
+        abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
+        $input = $validate();
+        $admins = DB::table('users')->join('auth_identities', 'auth_identities.user_id', '=', 'users.id')
+            ->join('user_roles', 'user_roles.user_id', '=', 'users.id')
+            ->where('user_roles.role', PortalRole::Admin->value)->where('auth_identities.provider', 'local')
+            ->where('auth_identities.provider_subject', 'like', 'dev-admin:%')
+            ->when(isset($input['q']), fn ($query) => $query->where(fn ($query) => $query
+                ->whereLike('users.name', '%'.$input['q'].'%')->orWhereLike('auth_identities.username', '%'.$input['q'].'%')))
+            ->orderBy('users.id')->paginate(25, ['users.id', 'users.name', 'auth_identities.username', 'user_roles.access_enabled']);
+
+        return $admins;
     }
 }

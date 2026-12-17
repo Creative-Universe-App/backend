@@ -141,4 +141,22 @@ class DeviceSessionRegistry
     {
         return now()->subMinutes((int) config('session.lifetime'))->toDateTimeString();
     }
+
+    public function revokeDevice(PortalActor $current, int $device): void
+    {
+        PortalAccountAccess::requireCompleted($current);
+        abort_if($current->device === $device, 409);
+        $user = $current->user->id;
+        abort_unless($this->revoke($user, $device) === 1, 404);
+        $this->audit('portal_device_revoked', $user, $current->provider);
+    }
+
+    public function logoutAll(PortalActor $current, Closure $validate): void
+    {
+        PortalAccountAccess::requireCompleted($current);
+        $validate();
+        $user = $current->user->id;
+        $this->revokeAllCredentials($user);
+        $this->audit('portal_logout_all', $user, $current->provider);
+    }
 }

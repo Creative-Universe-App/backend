@@ -58,21 +58,7 @@ final class AccountController
 
     public function changePassword(Request $request, AdminIdentity $identities): Response
     {
-        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
-        abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
-        if (array_diff_key($request->all(), ['current_password' => true, 'new_password' => true]) !== []) {
-            throw ValidationException::withMessages(['password' => 'Send only password fields.']);
-        }
-        $input = $request->validate(['current_password' => ['required', 'string'], 'new_password' => ['required', 'string']]);
-        foreach ($input as $value) {
-            if (strlen($value) > 72 || str_contains($value, "\0")) {
-                throw ValidationException::withMessages(['password' => 'Invalid password.']);
-            }
-        }
-        if (strlen($input['new_password']) < 12) {
-            throw ValidationException::withMessages(['new_password' => 'Password must have 12-72 bytes.']);
-        }
-        $identities->changePassword($current->user->id, $current->device, $input['current_password'], $input['new_password']);
+        $identities->changePortalPassword($this->sessions->currentActor($request), fn () => $this->validatePasswordFields($request));
         $this->sessions->forget($request);
 
         return response()->noContent();
@@ -80,34 +66,18 @@ final class AccountController
 
     public function resetAdminPassword(Request $request, int $account, AdminIdentity $identities): Response
     {
-        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
-        abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
-        $input = $request->validate([
+        $identities->resetPortalPassword($this->sessions->currentActor($request), $account, fn () => $request->validate([
             'new_password' => ['required', 'string'],
             'reason' => ['required', 'string', 'max:1000'],
-        ]);
-        if (strlen($input['new_password']) < 12 || strlen($input['new_password']) > 72 || str_contains($input['new_password'], "\0")) {
-            throw ValidationException::withMessages(['new_password' => 'Password must have 12-72 bytes.']);
-        }
-        $identities->resetOtherAdmin($current->user->id, $account, $input['new_password'], $input['reason']);
+        ]));
 
         return response()->noContent();
     }
 
     public function localAdmins(Request $request): JsonResponse
     {
-        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
-        abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
-        $input = $request->validate(['q' => ['sometimes', 'required', 'string', 'max:150']]);
-        $admins = DB::table('users')->join('auth_identities', 'auth_identities.user_id', '=', 'users.id')
-            ->join('user_roles', 'user_roles.user_id', '=', 'users.id')
-            ->where('user_roles.role', PortalRole::Admin->value)->where('auth_identities.provider', 'local')
-            ->where('auth_identities.provider_subject', 'like', 'dev-admin:%')
-            ->when(isset($input['q']), fn ($query) => $query->where(fn ($query) => $query
-                ->whereLike('users.name', '%'.$input['q'].'%')->orWhereLike('auth_identities.username', '%'.$input['q'].'%')))
-            ->orderBy('users.id')->paginate(25, ['users.id', 'users.name', 'auth_identities.username', 'user_roles.access_enabled']);
-
-        return response()->json($admins)->header('Cache-Control', 'private, no-store');
+        return response()->json(app(AdminIdentity::class)->localPortalAdmins($this->sessions->currentActor($request), fn () => $request->validate(['q' => ['sometimes', 'required', 'string', 'max:150']])))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function preferences(Request $request): JsonResponse
@@ -146,26 +116,14 @@ final class AccountController
 
     public function revokeDevice(Request $request, int $device): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($device): void {
-            PortalAccountAccess::requireCompleted($current);
-            abort_if($current->device === $device, 409);
-            $user = $current->user->id;
-            abort_unless($this->devices->revoke($user, $device) === 1, 404);
-            $this->devices->audit('portal_device_revoked', $user, $current->provider);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->devices->revokeDevice($actor, $device));
 
         return response()->noContent();
     }
 
     public function logoutAll(Request $request): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request): void {
-            PortalAccountAccess::requireCompleted($current);
-            $request->validate(['confirm' => ['required', 'accepted']]);
-            $user = $current->user->id;
-            $this->devices->revokeAllCredentials($user);
-            $this->devices->audit('portal_logout_all', $user, $current->provider);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->devices->logoutAll($actor, fn () => $request->validate(['confirm' => ['required', 'accepted']])));
         $this->sessions->forget($request);
 
         return response()->noContent();
@@ -188,5 +146,14 @@ final class AccountController
         }
 
         return $request->validate($rules);
+    }
+
+    private function validatePasswordFields(Request $request): array
+    {
+        if (array_diff_key($request->all(), ['current_password' => true, 'new_password' => true]) !== []) {
+            throw ValidationException::withMessages(['password' => 'Send only password fields.']);
+        }
+
+        return $request->validate(['current_password' => ['required', 'string'], 'new_password' => ['required', 'string']]);
     }
 }
