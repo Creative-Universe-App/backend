@@ -3,12 +3,18 @@
 namespace App\Services\Design;
 
 use App\Services\Notifications\PortalNotificationStore;
+use App\Services\Portal\PortalActor;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class PortalDesignBriefs
 {
-    public function __construct(private PortalDesignPlanning $planning, private PortalNotificationStore $notifications) {}
+    public function __construct(
+        private PortalDesignPlanning $planning,
+        private PortalNotificationStore $notifications,
+        private PortalDesignRequestAccess $access,
+    ) {}
 
     public function newRequest(object $draft, int $author): int
     {
@@ -62,5 +68,55 @@ final class PortalDesignBriefs
             'design_request_id' => $design, 'brief_version' => $version, 'actor_id' => $actor,
             'kind' => $kind, 'reason' => $reason, 'created_at' => now(),
         ]);
+    }
+
+    public function returnBrief(PortalActor $current, int $design, Closure $validate): object
+    {
+        $row = $this->access->assigned($current, $design, lock: true);
+        $input = $validate();
+        abort_unless($row->brief_version === (int) $input['brief_version'], 409);
+        if ($row->status === DesignRequestStatus::Returned->value) {
+            $reason = DB::table('design_request_events')->where([
+                'design_request_id' => $design, 'brief_version' => $row->brief_version, 'kind' => 'returned',
+            ])->lockForUpdate()->value('reason');
+            abort_unless($reason === $input['reason'], 409);
+
+            return $row;
+        }
+        abort_unless($row->status === DesignRequestStatus::Pending->value, 409);
+        DB::table('design_requests')->where('id', $design)->update(['status' => DesignRequestStatus::Returned->value]);
+        $this->record($design, $row->brief_version, $row->designer_id, 'returned', $input['reason']);
+        $this->notifications->designEvent($design, $row->brief_version, PortalNotificationStore::DESIGN_BRIEF_RETURNED, $row->user_id);
+
+        return $this->access->find($design);
+    }
+
+    public function resubmit(PortalActor $current, int $design, Closure $validate): object
+    {
+        $owner = $this->access->owner($current);
+        $row = $this->access->find($design, lock: true);
+        abort_unless($row->user_id === $owner, 404);
+        $input = $validate($row->mode);
+        $version = 1 + (int) $input['brief_version'];
+        $links = $input['reference_links'] ?? json_decode($row->reference_links ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+        $requested = $input['requested_date'] ?? $row->requested_date;
+        if ($row->brief_version === $version && in_array($row->status, [DesignRequestStatus::Pending->value, DesignRequestStatus::Queued->value], true)) {
+            abort_unless($row->title === $input['title'] && $row->brief === $input['brief'] && $row->requested_date === $requested
+                && json_decode($row->reference_links ?? '[]', true, flags: JSON_THROW_ON_ERROR) === $links, 409);
+
+            return $row;
+        }
+        abort_unless($row->brief_version + 1 === $version && $row->status === DesignRequestStatus::Returned->value, 409);
+        $plan = $this->planning->estimate($row->designer_id, $row->category_code);
+        $target = $this->target($plan, $requested);
+        $this->store($design, $version, $owner, $input['title'], $input['brief'], json_encode($links, JSON_THROW_ON_ERROR));
+        DB::table('design_requests')->where('id', $design)->update([
+            'status' => DesignRequestStatus::Pending->value, 'brief_version' => $version, 'requested_date' => $requested,
+            'target_date' => $target, 'submitted_at' => now(),
+        ]);
+        $this->record($design, $version, $owner, 'resubmitted');
+        $this->notifications->designEvent($design, $version, PortalNotificationStore::DESIGN_BRIEF_READY, $row->designer_id);
+
+        return $this->access->find($design);
     }
 }

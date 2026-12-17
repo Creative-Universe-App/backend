@@ -54,3 +54,7 @@ vendor/bin/pint --test --cache-file=/dev/null
 ```
 
 Untuk memverifikasi jumlah tabel aktual, boot Laravel pada profil testing dengan SQLite `:memory:` dan jalankan migrasi serta query skema dalam proses PHP yang sama. Hitung tabel dengan `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND substr(name, 1, 8) = 'fixture_'`. Tiga loop migrasi menambahkan masing-masing dua tabel untuk Video, Agenda Produksi, dan Retail.
+
+## Validasi yang dipertahankan pada titik semula
+
+- **BE-02 · Design brief return dan resubmit.** Validasi dipanggil setelah pemeriksaan akses terhadap task dan lock yang sudah ada. Routing melalui FormRequest standar akan mendahului pemeriksaan tersebut. Controller menyediakan callback validasi pada [workflow brief](../app/Services/Design/PortalDesignBriefs.php). Test [DesignWorkflowTest](../tests/Feature/Portal/ODCS/Design/DesignWorkflowTest.php) mencakup otorisasi dan replay.

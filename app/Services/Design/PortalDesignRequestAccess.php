@@ -3,6 +3,7 @@
 namespace App\Services\Design;
 
 use App\Services\Portal\PortalAccessState;
+use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
 use App\Services\Portal\PortalRole;
 use Illuminate\Database\Query\Builder;
@@ -11,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 final class PortalDesignRequestAccess
 {
     public const DESIGNER_ROLES = [PortalRole::CreativeDesigner->value, PortalRole::Spv->value];
+
+    public function __construct(private PortalAccountAccess $accounts) {}
 
     public function requests(): Builder
     {
@@ -73,5 +76,37 @@ final class PortalDesignRequestAccess
         abort_unless($actor->state === PortalAccessState::Completed, 403);
 
         return $actor;
+    }
+
+    public function withBrief(Builder $requests): Builder
+    {
+        return $requests->join('design_request_briefs as briefs', fn ($join) => $join->on('briefs.design_request_id', '=', 'requests.id')
+            ->on('briefs.version', '=', 'requests.brief_version'));
+    }
+
+    public function find(int $id, ?Builder $requests = null, bool $lock = false): object
+    {
+        $row = $this->withBrief($requests ?? $this->requests())->where('requests.id', $id)
+            ->when($lock, fn (Builder $query) => $query->lockForUpdate())
+            ->first(['requests.*', 'drafts.user_id', 'briefs.title', 'briefs.brief', 'drafts.mode', 'briefs.reference_links']);
+        abort_if($row === null, 404);
+
+        return $row;
+    }
+
+    public function assigned(PortalActor $current, int $design, bool $lock = false): object
+    {
+        abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), PortalDesignRequestAccess::DESIGNER_ROLES, true), 403);
+        $row = $this->find($design, lock: $lock);
+        abort_unless($row->designer_id === $current->user->id, 404);
+
+        return $row;
+    }
+
+    public function owner(PortalActor $current): int
+    {
+        abort_unless($current->state === PortalAccessState::Completed && $this->accounts->canOrderOdcs($current->roleValue()), 403);
+
+        return $current->user->id;
     }
 }

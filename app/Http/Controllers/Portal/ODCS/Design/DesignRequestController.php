@@ -7,9 +7,7 @@ use App\Services\Design\DesignRequestStatus;
 use App\Services\Design\PortalDesignBriefs;
 use App\Services\Design\PortalDesignPlanning;
 use App\Services\Design\PortalDesignRequestAccess;
-use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Portal\PortalAccessState;
-use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
@@ -23,10 +21,8 @@ final class DesignRequestController
     public function __construct(
         private PortalSession $sessions,
         private AcceptDesignBrief $acceptBrief,
-        private PortalAccountAccess $accounts,
         private PortalDesignPlanning $planning,
         private PortalDesignRequestAccess $access,
-        private PortalNotificationStore $notifications,
         private PortalDesignBriefs $briefs,
     ) {}
 
@@ -34,7 +30,7 @@ final class DesignRequestController
     {
         $current = $this->sessions->currentActor($request);
         $status = $request->validate(['status' => ['sometimes', 'required', Rule::in(array_column(DesignRequestStatus::cases(), 'value'))]])['status'] ?? null;
-        $list = $this->withBrief($this->access->visible($current))
+        $list = $this->access->withBrief($this->access->visible($current))
             ->when($status !== null, fn (Builder $query) => $query->where('requests.status', $status))
             ->orderByDesc('requests.id')->paginate(25, ['requests.id', 'requests.status', 'requests.designer_id', 'briefs.title', 'requests.target_date']);
 
@@ -44,7 +40,7 @@ final class DesignRequestController
     public function estimate(Request $request, int $draft): JsonResponse
     {
         return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($draft): JsonResponse {
-            $owner = $this->owner($current);
+            $owner = $this->access->owner($current);
             $row = $this->draft($draft, $owner);
             abort_if(DB::table('design_requests')->where('draft_id', $draft)->exists(), 409);
             $plan = $this->briefs->plan($row, $owner);
@@ -60,20 +56,20 @@ final class DesignRequestController
     public function submit(Request $request, int $draft): JsonResponse
     {
         return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $draft): JsonResponse {
-            $owner = $this->owner($current);
+            $owner = $this->access->owner($current);
             $row = $this->draft($draft, $owner);
             $revision = (int) $request->validate(['revision' => ['required', 'integer', 'min:1']])['revision'];
             abort_unless($row->revision === $revision, 409);
             $existing = DB::table('design_requests')->where('draft_id', $draft)->value('id');
             if ($existing !== null) {
-                return $this->result($this->find($existing));
+                return $this->result($this->access->find($existing));
             }
             abort_if(DB::table('design_handoffs as handoffs')->join('design_requests as tasks', 'tasks.id', '=', 'handoffs.design_request_id')
                 ->join('design_request_drafts as owners', 'owners.id', '=', 'tasks.draft_id')->where('owners.user_id', $owner)
                 ->whereNotNull('handoffs.confirmed_at')->whereNull('handoffs.stars')->exists(), 409, 'Rate the completed Design task before submitting a new request.');
             $id = $this->briefs->newRequest($row, $owner);
 
-            return $this->result($this->find($id), 201);
+            return $this->result($this->access->find($id), 201);
         });
     }
 
@@ -90,64 +86,24 @@ final class DesignRequestController
 
     public function returnBrief(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            $row = $this->assigned($current, $design, lock: true);
-            $input = $request->validate([
+        return $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->result(
+            $this->briefs->returnBrief($actor, $design, fn (): array => $request->validate([
                 'brief_version' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:4000'],
-            ]);
-            abort_unless($row->brief_version === (int) $input['brief_version'], 409);
-            if ($row->status === DesignRequestStatus::Returned->value) {
-                $reason = DB::table('design_request_events')->where([
-                    'design_request_id' => $design, 'brief_version' => $row->brief_version, 'kind' => 'returned',
-                ])->lockForUpdate()->value('reason');
-                abort_unless($reason === $input['reason'], 409);
-
-                return $this->result($row);
-            }
-            abort_unless($row->status === DesignRequestStatus::Pending->value, 409);
-            DB::table('design_requests')->where('id', $design)->update(['status' => DesignRequestStatus::Returned->value]);
-            $this->briefs->record($design, $row->brief_version, $row->designer_id, 'returned', $input['reason']);
-            $this->notifications->designEvent($design, $row->brief_version, PortalNotificationStore::DESIGN_BRIEF_RETURNED, $row->user_id);
-
-            return $this->result($this->find($design));
-        });
+            ])),
+        ));
     }
 
     public function resubmit(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            $owner = $this->owner($current);
-            $row = $this->find($design, lock: true);
-            abort_unless($row->user_id === $owner, 404);
-            $input = $request->validate([
+        return $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->result(
+            $this->briefs->resubmit($actor, $design, fn (?string $mode): array => $request->validate([
                 'brief_version' => ['required', 'integer', 'min:1'], 'title' => ['required', 'string', 'max:255'],
                 'brief' => ['required', 'string'],
                 'reference_links' => ['sometimes', 'array', 'list'],
                 'reference_links.*' => ['required', 'url:http,https', 'max:2048'],
-                'requested_date' => ['sometimes', 'required', Rule::prohibitedIf($row->mode !== 'manual'), 'date_format:Y-m-d'],
-            ]);
-            $version = 1 + (int) $input['brief_version'];
-            $links = $input['reference_links'] ?? json_decode($row->reference_links ?? '[]', true, flags: JSON_THROW_ON_ERROR);
-            $requested = $input['requested_date'] ?? $row->requested_date;
-            if ($row->brief_version === $version && in_array($row->status, [DesignRequestStatus::Pending->value, DesignRequestStatus::Queued->value], true)) {
-                abort_unless($row->title === $input['title'] && $row->brief === $input['brief'] && $row->requested_date === $requested
-                    && json_decode($row->reference_links ?? '[]', true, flags: JSON_THROW_ON_ERROR) === $links, 409);
-
-                return $this->result($row);
-            }
-            abort_unless($row->brief_version + 1 === $version && $row->status === DesignRequestStatus::Returned->value, 409);
-            $plan = $this->planning->estimate($row->designer_id, $row->category_code);
-            $target = $this->briefs->target($plan, $requested);
-            $this->briefs->store($design, $version, $owner, $input['title'], $input['brief'], json_encode($links, JSON_THROW_ON_ERROR));
-            DB::table('design_requests')->where('id', $design)->update([
-                'status' => DesignRequestStatus::Pending->value, 'brief_version' => $version, 'requested_date' => $requested,
-                'target_date' => $target, 'submitted_at' => now(),
-            ]);
-            $this->briefs->record($design, $version, $owner, 'resubmitted');
-            $this->notifications->designEvent($design, $version, PortalNotificationStore::DESIGN_BRIEF_READY, $row->designer_id);
-
-            return $this->result($this->find($design));
-        });
+                'requested_date' => ['sometimes', 'required', Rule::prohibitedIf($mode !== 'manual'), 'date_format:Y-m-d'],
+            ])),
+        ));
     }
 
     public function briefs(Request $request, int $design): JsonResponse
@@ -175,23 +131,23 @@ final class DesignRequestController
     public function updateTarget(Request $request, int $design): JsonResponse
     {
         return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            $owner = $this->owner($current);
-            $row = $this->find($design, lock: true);
+            $owner = $this->access->owner($current);
+            $row = $this->access->find($design, lock: true);
             abort_unless($row->user_id === $owner, 404);
             abort_unless($row->status === DesignRequestStatus::Pending->value && $row->mode === 'manual', 409);
             $date = $request->validate(['requested_date' => ['required', 'date_format:Y-m-d']])['requested_date'];
             $plan = $this->planning->estimate($row->designer_id, $row->category_code, $design);
             DB::table('design_requests')->where('id', $design)->update(['requested_date' => $date, 'target_date' => $this->briefs->target($plan, $date)]);
 
-            return $this->result($this->find($design));
+            return $this->result($this->access->find($design));
         });
     }
 
     public function requestTargetChange(Request $request, int $design): JsonResponse
     {
         return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            $owner = $this->owner($current);
-            $task = $this->find($design, lock: true);
+            $owner = $this->access->owner($current);
+            $task = $this->access->find($design, lock: true);
             abort_unless($task->user_id === $owner, 404);
             $input = $request->validate([
                 'key' => ['required', 'uuid'], 'requested_date' => ['required', 'date_format:Y-m-d'], 'reason' => ['required', 'string', 'max:2000'],
@@ -220,7 +176,7 @@ final class DesignRequestController
         return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design, $change): JsonResponse {
             abort_unless($current->state === PortalAccessState::Completed && $current->isCreativeLeader(), 403);
             $decision = $request->validate(['decision' => ['required', 'in:approved,rejected']])['decision'];
-            $task = $this->find($design, lock: true);
+            $task = $this->access->find($design, lock: true);
             $row = DB::table('design_target_changes')->where(['id' => $change, 'design_request_id' => $design])->first();
             abort_if($row === null, 404);
             $actor = $current->user->id;
@@ -245,19 +201,12 @@ final class DesignRequestController
     {
         return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
             $this->planning->lockDesigner($current->user->id);
-            $row = $this->assigned($current, $design, lock: true);
+            $row = $this->access->assigned($current, $design, lock: true);
             $expected = $request->validate(['brief_version' => ['sometimes', 'required', 'integer', 'min:1']])['brief_version'] ?? 1;
             $accepted = $this->acceptBrief->accept($design, $row, (int) $expected);
 
-            return $this->result($accepted ? $this->find($design) : $row);
+            return $this->result($accepted ? $this->access->find($design) : $row);
         });
-    }
-
-    private function owner(PortalActor $current): int
-    {
-        abort_unless($current->state === PortalAccessState::Completed && $this->accounts->canOrderOdcs($current->roleValue()), 403);
-
-        return $current->user->id;
     }
 
     private function draft(int $id, int $owner): object
@@ -268,36 +217,11 @@ final class DesignRequestController
         return $draft;
     }
 
-    private function withBrief(Builder $requests): Builder
-    {
-        return $requests->join('design_request_briefs as briefs', fn ($join) => $join->on('briefs.design_request_id', '=', 'requests.id')
-            ->on('briefs.version', '=', 'requests.brief_version'));
-    }
-
-    private function find(int $id, ?Builder $requests = null, bool $lock = false): object
-    {
-        $row = $this->withBrief($requests ?? $this->access->requests())->where('requests.id', $id)
-            ->when($lock, fn (Builder $query) => $query->lockForUpdate())
-            ->first(['requests.*', 'drafts.user_id', 'briefs.title', 'briefs.brief', 'drafts.mode', 'briefs.reference_links']);
-        abort_if($row === null, 404);
-
-        return $row;
-    }
-
-    private function assigned(PortalActor $current, int $design, bool $lock = false): object
-    {
-        abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), PortalDesignRequestAccess::DESIGNER_ROLES, true), 403);
-        $row = $this->find($design, lock: $lock);
-        abort_unless($row->designer_id === $current->user->id, 404);
-
-        return $row;
-    }
-
     private function participant(Request $request, int $design): object
     {
         $current = $this->sessions->currentActor($request);
 
-        return $this->find($design, $this->access->visible($current));
+        return $this->access->find($design, $this->access->visible($current));
     }
 
     private function result(object $row, int $status = 200, array $extra = []): JsonResponse
