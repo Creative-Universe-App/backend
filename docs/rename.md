@@ -180,3 +180,5 @@ app/Services/Messages/ConversationHistory.php
 app/Services/Support/SupportTicketChanges.php
 app/Services/Portal/PortalProfileChanges.php
 docs/fixture-parity.md
+app/Services/Design/DesignBriefs.php
+app/Services/Design/DesignTimer.php
