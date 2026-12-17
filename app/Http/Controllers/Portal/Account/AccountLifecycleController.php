@@ -189,7 +189,7 @@ final class AccountLifecycleController
         $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
             abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
             [$actor, $target] = $this->managedAccount($current, $account);
-            abort_unless($target->role === 'member' && $target->access_enabled && $this->access->restriction($account) === null, 409);
+            abort_unless($target->role === PortalRole::Member->value && $target->access_enabled && $this->access->restriction($account) === null, 409);
             $request->validate(['granted' => ['required', 'boolean']]);
             $grant = $request->boolean('granted');
             $active = $this->access->activeHrdGrant($account);
@@ -217,7 +217,7 @@ final class AccountLifecycleController
         $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
             abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
             [$actor, $target] = $this->managedAccount($current, $account);
-            abort_unless($target->role === 'member' && $target->access_enabled && $this->access->restriction($account) === null, 409);
+            abort_unless($target->role === PortalRole::Member->value && $target->access_enabled && $this->access->restriction($account) === null, 409);
             $data = $request->validate([
                 'name' => ['required', 'string', 'max:150'],
                 'reason' => ['required', 'string', 'max:1000'],

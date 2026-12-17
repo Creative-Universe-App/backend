@@ -49,3 +49,17 @@ Kolom tabel menunjuk tabel utama yang dirujuk controller atau service terkait. T
 - [RequireLocalDevelopmentProfile](../app/Http/Middleware/RequireLocalDevelopmentProfile.php) menjaga batas profil development. [RequireLocalPortalFixture](../app/Http/Middleware/RequireLocalPortalFixture.php) menjaga batas Fixtures.
 - [WorkflowContentionTest](../tests/Integration/MySql/WorkflowContentionTest.php) menyediakan pemeriksaan locking dengan dua koneksi MySQL. Ikuti profil database uji pada [README](../README.md#workflow-dan-batas-http).
 - Tes Production Portal mencakup moodboard, agenda, dan output. Tes foto Fixtures juga mencakup penjadwalan agenda produksi Fixtures.
+
+## Bukti nilai tipe Portal
+
+| Tipe | Sumber nilai dan perilaku |
+| --- | --- |
+| [PortalRole](../app/Services/Portal/PortalRole.php) | [Akun lokal](../app/Services/Development/LocalPortalAccounts.php), [grup Creative](../app/Services/Portal/CreativeRoleGroups.php), dan [aturan keanggotaan](../app/Services/Portal/PortalAccountAccess.php). [Skema role](../database/migrations/2026_12_05_090200_create_local_portal_session_schema.php) menyimpan string. Lookup MySQL dapat mencocokkan ejaan nonkanonis lewat collation, sehingga aktor membawa string asli bila nilainya tidak cocok persis dengan enum. |
+| [PortalAccessState](../app/Services/Portal/PortalAccessState.php) | [Resolver sesi](../app/Services/Portal/PortalSession.php) menetapkan atau menerima `onboarding_required`, `pending`, dan `completed`. [Tes onboarding](../tests/Feature/Portal/Auth/OnboardingTest.php) mencakup transisi akses. |
+| [DesignRequestStatus](../app/Services/Design/DesignRequestStatus.php) | Daftar filter status [Design Request](../app/Http/Controllers/Portal/ODCS/Design/DesignRequestController.php) dan [tes workflow](../tests/Feature/Portal/ODCS/Design/DesignWorkflowTest.php). |
+| [DesignMilestoneStatus](../app/Services/Design/DesignMilestoneStatus.php) | Transisi milestone di [Special Work](../app/Http/Controllers/Portal/ODCS/Design/SpecialWorkController.php) dan [tes workflow](../tests/Feature/Portal/ODCS/Design/DesignWorkflowTest.php). |
+| [RetailKvStatus](../app/Services/Retail/RetailKvStatus.php) | Transisi [UpdateRetailKvStatus](../app/Services/Retail/UpdateRetailKvStatus.php) dan [tes Retail](../tests/Feature/Portal/Retail/RetailWorkflowTest.php). |
+| [SupportTicketStatus](../app/Services/Support/SupportTicketStatus.php) | Default [skema tiket reguler](../database/migrations/2026_12_06_094500_create_portal_support_tickets.php), aturan [Support](../app/Http/Controllers/Portal/Support/SupportController.php), dan [tes tiket](../tests/Feature/Portal/Support/SupportTicketTest.php). |
+| [AccountAccessStatus](../app/Services/Portal/AccountAccessStatus.php) | Filter dan pembatasan akun di [Account Lifecycle](../app/Http/Controllers/Portal/Account/AccountLifecycleController.php) serta [tes lifecycle](../tests/Feature/Portal/Account/AccountLifecycleTest.php). |
+
+Adapter memakai nilai string awal ketika membentuk respons atau menjalankan query. Status tiket login, keputusan perubahan target, dan proyeksi proyek khusus punya arti tersendiri. Status tersebut tetap mengikuti kontrak masing-masing.
