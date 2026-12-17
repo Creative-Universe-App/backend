@@ -174,3 +174,4 @@ app/Services/Retail/ManageRetailKvTasks.php
 app/Services/Retail/RetailKvFiles.php
 app/Services/Design/DesignUrgency.php
 app/Services/Design/DesignOutputs.php
+app/Services/Design/SpecialDesignWork.php
