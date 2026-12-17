@@ -6,6 +6,8 @@ use App\Services\Messages\PortalMessageAccess;
 use App\Services\Messages\SendConversationMessage;
 use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
+use App\Services\Portal\PortalActor;
+use App\Services\Portal\PortalRole;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -26,12 +28,12 @@ final class MessageController
 
     public function contacts(Request $request): JsonResponse
     {
-        $current = $this->sessions->current($request);
-        $actor = $this->access->actor($current);
-        abort_if($current['role'] === 'member', 403);
+        $current = $this->sessions->currentActor($request);
+        $actor = $this->access->actor($current->toSessionArray());
+        abort_if($current->role === PortalRole::Member, 403);
         $search = $request->validate(['q' => ['sometimes', 'required', 'string', 'max:150']]);
         $contacts = $this->accounts->activeAccounts()->where('users.id', '<>', $actor)
-            ->when($current['role'] === 'admin', fn (Builder $query) => $query->where('user_roles.role', '<>', 'admin'))
+            ->when($current->role === PortalRole::Admin, fn (Builder $query) => $query->where('user_roles.role', '<>', PortalRole::Admin->value))
             ->when(isset($search['q']), fn (Builder $query) => $query->whereLike('users.name', '%'.$search['q'].'%'))
             ->orderBy('users.name')->orderBy('users.id')->paginate(30, ['users.id', 'users.name']);
 
@@ -40,12 +42,12 @@ final class MessageController
 
     public function index(Request $request): JsonResponse
     {
-        $current = $this->sessions->current($request);
-        $actor = $this->access->actor($current);
+        $current = $this->sessions->currentActor($request);
+        $actor = $this->access->actor($current->toSessionArray());
         $input = $request->validate(['archived' => ['sometimes', 'boolean'], 'q' => ['sometimes', 'required', 'string', 'max:150']]);
         $unread = DB::table('messages')->selectRaw('count(*)')->whereColumn('messages.conversation_id', 'conversations.id')
             ->where('messages.sender_id', '<>', $actor)->whereRaw('messages.id > COALESCE(mine.last_read_message_id, 0)');
-        $conversations = $this->access->scopeParticipation(DB::table('conversations'), $current);
+        $conversations = $this->access->scopeParticipation(DB::table('conversations'), $current->toSessionArray());
         $list = $conversations
             ->join('conversation_members as mine', 'mine.conversation_id', '=', 'conversations.id')->where('mine.user_id', $actor)
             ->join('conversation_members as other', 'other.conversation_id', '=', 'conversations.id')->where('other.user_id', '<>', $actor)
@@ -73,13 +75,13 @@ final class MessageController
 
     public function store(Request $request): JsonResponse
     {
-        return $this->sessions->transaction($request, function (array $current) use ($request): JsonResponse {
-            $actor = $this->access->actor($current);
-            abort_if($current['role'] === 'member', 403);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request): JsonResponse {
+            $actor = $this->access->actor($current->toSessionArray());
+            abort_if($current->role === PortalRole::Member, 403);
             $other = (int) $request->validate(['recipient_id' => ['required', 'integer', 'min:1']])['recipient_id'];
             abort_if($other === $actor, 422);
             $role = $this->accounts->activeAccounts()->where('users.id', $other)->value('user_roles.role');
-            abort_unless($this->access->writable($current['role'], $role), 403);
+            abort_unless($this->access->writable($current->roleValue(), $role), 403);
             $pair = ['direct_lower_id' => min($actor, $other), 'direct_higher_id' => max($actor, $other)];
             $added = DB::table('conversations')->insertOrIgnore($pair + ['type' => 'direct', 'created_at' => now(), 'last_activity_at' => now()]);
             $conversation = DB::table('conversations')->where($pair)->where('type', 'direct')->value('id');
@@ -97,7 +99,7 @@ final class MessageController
 
     public function messages(Request $request, int $conversation): JsonResponse
     {
-        abort_unless($this->access->canRead($this->sessions->current($request), $conversation), 404);
+        abort_unless($this->access->canRead($this->sessions->currentActor($request)->toSessionArray(), $conversation), 404);
         $after = $request->validate(['after' => ['sometimes', 'required', 'integer', 'min:0']])['after'] ?? null;
         $messages = DB::table('messages')->where('conversation_id', $conversation)
             ->when($after !== null, fn (Builder $query) => $query->where('id', '>', $after)->orderBy('id'), fn (Builder $query) => $query->orderByDesc('id'))
@@ -118,7 +120,7 @@ final class MessageController
 
     public function showMessage(Request $request, int $conversation, int $message): JsonResponse
     {
-        abort_unless($this->access->canRead($this->sessions->current($request), $conversation), 404);
+        abort_unless($this->access->canRead($this->sessions->currentActor($request)->toSessionArray(), $conversation), 404);
         $row = DB::table('messages')->where(['id' => $message, 'conversation_id' => $conversation])
             ->first(['id', 'sender_id', 'body', 'created_at']);
         abort_if($row === null, 404);
@@ -131,8 +133,8 @@ final class MessageController
 
     public function openReference(Request $request, int $conversation, int $message): JsonResponse
     {
-        $current = $this->sessions->current($request);
-        abort_unless($this->access->canRead($current, $conversation), 404);
+        $current = $this->sessions->currentActor($request);
+        abort_unless($this->access->canRead($current->toSessionArray(), $conversation), 404);
         $reference = DB::table('message_references')->join('messages', 'messages.id', '=', 'message_references.message_id')
             ->where(['messages.id' => $message, 'messages.conversation_id' => $conversation])
             ->first(['target_type', 'target_id']);
@@ -142,13 +144,13 @@ final class MessageController
         return response()->json(['destination' => $destination]);
     }
 
-    private function referenceDestination(array $current, string $type, int $id): ?string
+    private function referenceDestination(PortalActor $current, string $type, int $id): ?string
     {
-        $staff = in_array($current['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true);
+        $staff = in_array($current->roleValue(), [PortalRole::Admin->value, ...CreativeRoleGroups::CREATIVE_LEADERS], true);
 
         return match ($type) {
             'support_ticket' => DB::table('support_tickets')->where('id', $id)
-                ->when(! $staff, fn (Builder $query) => $query->where('reporter_user_id', $current['user']->id))->exists()
+                ->when(! $staff, fn (Builder $query) => $query->where('reporter_user_id', $current->user->id))->exists()
                 ? '/api/portal/support/tickets/'.$id : null,
             'creative_application' => $staff && $this->accounts->pendingCreativeApplications()->where('users.id', $id)->exists()
                 ? '/api/portal/creative-approvals/'.$id : null,
@@ -158,7 +160,7 @@ final class MessageController
 
     public function media(Request $request, int $conversation): JsonResponse
     {
-        abort_unless($this->access->canRead($this->sessions->current($request), $conversation), 404);
+        abort_unless($this->access->canRead($this->sessions->currentActor($request)->toSessionArray(), $conversation), 404);
         $files = $this->fileMetadata()->whereIn('message_id', DB::table('messages')->where('conversation_id', $conversation)->select('id'))
             ->orderByDesc('message_id')->paginate(25);
 
@@ -178,9 +180,9 @@ final class MessageController
 
     public function send(Request $request, int $conversation): JsonResponse
     {
-        return $this->sessions->transaction($request, function (array $current) use ($request, $conversation): JsonResponse {
-            $actor = $this->access->actor($current);
-            $member = $this->access->member($current, $conversation);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $conversation): JsonResponse {
+            $actor = $this->access->actor($current->toSessionArray());
+            $member = $this->access->member($current->toSessionArray(), $conversation);
             abort_if($member === null, 404);
             $rules = ['client_send_id' => ['required', 'uuid'], 'body' => ['required_without:attachment', 'nullable', 'string', 'max:10000'],
                 'attachment' => ['sometimes', 'required', 'file', 'max:20480', 'mimes:jpg,jpeg,png,webp,pdf,txt,doc,docx,xls,xlsx,mp4,mov,mp3,wav,ogg,webm'],
@@ -200,7 +202,7 @@ final class MessageController
             $filename = $file?->getClientOriginalName();
             $bytes = $file === null ? null : file_get_contents($file->getRealPath());
             abort_if($file !== null && ($bytes === false || $bytes === '' || mb_strlen($filename) > 255 || preg_match('/[\x00-\x1f\x7f]/', $filename)), 422);
-            [$id, $created] = $this->sendMessage->send($current, $actor, $conversation, $member->type, $input, $reference, $filename, $bytes);
+            [$id, $created] = $this->sendMessage->send($current->toSessionArray(), $actor, $conversation, $member->type, $input, $reference, $filename, $bytes);
 
             return response()->json(['id' => $id], $created ? 201 : 200);
         });
@@ -208,8 +210,8 @@ final class MessageController
 
     public function attachment(Request $request, int $conversation, int $message): Response
     {
-        $current = $this->sessions->current($request);
-        abort_unless($this->access->canRead($current, $conversation), 404);
+        $current = $this->sessions->currentActor($request);
+        abort_unless($this->access->canRead($current->toSessionArray(), $conversation), 404);
         abort_unless(DB::table('messages')->where(['id' => $message, 'conversation_id' => $conversation])->exists(), 404);
         $file = DB::table('message_files')->where('message_id', $message)->first();
         abort_if($file === null, 404);
@@ -222,9 +224,9 @@ final class MessageController
 
     public function advanceReadCheckpoint(Request $request, int $conversation): Response
     {
-        $this->sessions->transaction($request, function (array $current) use ($request, $conversation): void {
-            $actor = $this->access->actor($current);
-            abort_if($this->access->member($current, $conversation) === null, 404);
+        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $conversation): void {
+            $actor = $this->access->actor($current->toSessionArray());
+            abort_if($this->access->member($current->toSessionArray(), $conversation) === null, 404);
             $message = $request->validate(['message_id' => ['required', 'integer', 'min:1']])['message_id'];
             abort_unless(DB::table('messages')->where(['id' => $message, 'conversation_id' => $conversation])->exists(), 404);
             DB::table('conversation_members')->where(['conversation_id' => $conversation, 'user_id' => $actor])
@@ -237,9 +239,9 @@ final class MessageController
 
     public function preferences(Request $request, int $conversation): Response
     {
-        $this->sessions->transaction($request, function (array $current) use ($request, $conversation): void {
-            $actor = $this->access->actor($current);
-            abort_if($this->access->member($current, $conversation) === null, 404);
+        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $conversation): void {
+            $actor = $this->access->actor($current->toSessionArray());
+            abort_if($this->access->member($current->toSessionArray(), $conversation) === null, 404);
             $input = $request->validate(['archived' => ['sometimes', 'required', 'boolean'], 'muted' => ['sometimes', 'required', 'boolean']]);
             if ($input === []) {
                 throw ValidationException::withMessages(['preferences' => 'Choose at least one conversation preference.']);
