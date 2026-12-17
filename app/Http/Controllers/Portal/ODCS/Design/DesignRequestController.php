@@ -3,11 +3,11 @@
 namespace App\Http\Controllers\Portal\ODCS\Design;
 
 use App\Services\Design\AcceptDesignBrief;
+use App\Services\Design\ChangeDesignTarget;
 use App\Services\Design\DesignRequestStatus;
 use App\Services\Design\PortalDesignBriefs;
 use App\Services\Design\PortalDesignPlanning;
 use App\Services\Design\PortalDesignRequestAccess;
-use App\Services\Portal\PortalAccessState;
 use App\Services\Portal\PortalActor;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
@@ -24,6 +24,7 @@ final class DesignRequestController
         private PortalDesignPlanning $planning,
         private PortalDesignRequestAccess $access,
         private PortalDesignBriefs $briefs,
+        private ChangeDesignTarget $targets,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -130,71 +131,27 @@ final class DesignRequestController
 
     public function updateTarget(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            $owner = $this->access->owner($current);
-            $row = $this->access->find($design, lock: true);
-            abort_unless($row->user_id === $owner, 404);
-            abort_unless($row->status === DesignRequestStatus::Pending->value && $row->mode === 'manual', 409);
-            $date = $request->validate(['requested_date' => ['required', 'date_format:Y-m-d']])['requested_date'];
-            $plan = $this->planning->estimate($row->designer_id, $row->category_code, $design);
-            DB::table('design_requests')->where('id', $design)->update(['requested_date' => $date, 'target_date' => $this->briefs->target($plan, $date)]);
-
-            return $this->result($this->access->find($design));
-        });
+        return $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->result(
+            $this->targets->update($actor, $design, fn () => $request->validate(['requested_date' => ['required', 'date_format:Y-m-d']])['requested_date']),
+        ));
     }
 
     public function requestTargetChange(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            $owner = $this->access->owner($current);
-            $task = $this->access->find($design, lock: true);
-            abort_unless($task->user_id === $owner, 404);
-            $input = $request->validate([
+        return $this->sessions->transactionAsActor($request, function (PortalActor $actor) use ($request, $design): JsonResponse {
+            [$result, $created] = $this->targets->request($actor, $design, fn () => $request->validate([
                 'key' => ['required', 'uuid'], 'requested_date' => ['required', 'date_format:Y-m-d'], 'reason' => ['required', 'string', 'max:2000'],
-            ]);
-            $changes = DB::table('design_target_changes')->where('design_request_id', $design);
-            $key = strtolower($input['key']);
-            $existing = (clone $changes)->where('action_key', $key)->first();
-            if ($existing !== null) {
-                abort_unless($existing->requested_date === $input['requested_date'] && $existing->reason === $input['reason'], 409);
+            ]));
 
-                return response()->json(['id' => $existing->id, 'status' => $existing->status, 'previous_target' => $existing->previous_target]);
-            }
-            abort_unless($task->status === DesignRequestStatus::Queued->value && $task->accepted_at !== null && $task->target_date !== null, 409);
-            abort_if($task->target_date === $input['requested_date'] || (clone $changes)->where('status', 'pending')->exists(), 409);
-            $id = DB::table('design_target_changes')->insertGetId([
-                'design_request_id' => $design, 'requested_by' => $owner, 'action_key' => $key, 'previous_target' => $task->target_date,
-                'requested_date' => $input['requested_date'], 'reason' => $input['reason'], 'created_at' => now(),
-            ]);
-
-            return response()->json(['id' => $id, 'status' => 'pending', 'previous_target' => $task->target_date], 201);
+            return response()->json($result, $created ? 201 : 200);
         });
     }
 
     public function decideTargetChange(Request $request, int $design, int $change): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design, $change): JsonResponse {
-            abort_unless($current->state === PortalAccessState::Completed && $current->isCreativeLeader(), 403);
-            $decision = $request->validate(['decision' => ['required', 'in:approved,rejected']])['decision'];
-            $task = $this->access->find($design, lock: true);
-            $row = DB::table('design_target_changes')->where(['id' => $change, 'design_request_id' => $design])->first();
-            abort_if($row === null, 404);
-            $actor = $current->user->id;
-            if ($row->status !== 'pending') {
-                abort_unless($row->status === $decision && $row->decided_by === $actor, 409);
-
-                return response()->json(['id' => $change, 'status' => $decision]);
-            }
-            if ($decision === 'approved') {
-                abort_unless($task->status === DesignRequestStatus::Queued->value && $task->target_date === $row->previous_target, 409);
-                $lastReserved = DB::table('design_request_allocations')->where('design_request_id', $design)->max('work_date');
-                abort_if($lastReserved === null || $row->requested_date < $lastReserved, 409, 'The new target would require a different allocation.');
-                DB::table('design_requests')->where('id', $design)->update(['target_date' => $row->requested_date]);
-            }
-            DB::table('design_target_changes')->where('id', $change)->update(['status' => $decision, 'decided_by' => $actor, 'decided_at' => now()]);
-
-            return response()->json(['id' => $change, 'status' => $decision]);
-        });
+        return $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => response()->json(
+            $this->targets->decide($actor, $design, $change, fn () => $request->validate(['decision' => ['required', 'in:approved,rejected']])['decision']),
+        ));
     }
 
     public function accept(Request $request, int $design): JsonResponse

@@ -58,3 +58,5 @@ Untuk memverifikasi jumlah tabel aktual, boot Laravel pada profil testing dengan
 ## Validasi yang dipertahankan pada titik semula
 
 - **BE-02 · Design brief return dan resubmit.** Validasi dipanggil setelah pemeriksaan akses terhadap task dan lock yang sudah ada. Routing melalui FormRequest standar akan mendahului pemeriksaan tersebut. Controller menyediakan callback validasi pada [workflow brief](../app/Services/Design/PortalDesignBriefs.php). Test [DesignWorkflowTest](../tests/Feature/Portal/ODCS/Design/DesignWorkflowTest.php) mencakup otorisasi dan replay.
+
+- **BE-02 · Design target.** Perubahan target manual dan permintaan perubahan tetap memeriksa kepemilikan serta lock sebelum validasi. Keputusan perubahan target tetap memeriksa role sebelum validasi dan mengambil lock task setelah validasi. [Workflow target](../app/Services/Design/ChangeDesignTarget.php)

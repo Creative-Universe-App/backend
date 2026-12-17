@@ -169,3 +169,4 @@ app/Services/Retail/RetailKvStatus.php
 app/Services/Design/DesignMilestoneStatus.php
 app/Services/Support/SupportTicketStatus.php
 app/Services/Portal/AccountAccessStatus.php
+app/Services/Design/ChangeDesignTarget.php
