@@ -45,7 +45,7 @@ Kolom tabel menunjuk tabel utama yang dirujuk controller atau service terkait. T
 
 ## Titik lintas domain
 
-- [PortalSession](../app/Services/Portal/PortalSession.php) menyelesaikan identitas dan sesi perangkat serta menyediakan batas transaksi untuk aksi Portal.
+- [PortalSession](../app/Services/Portal/PortalSession.php) menyelesaikan identitas dan sesi perangkat serta menyediakan batas transaksi untuk aksi Portal. [PortalActor](../app/Services/Portal/PortalActor.php) menyediakan akses bertipe dengan [PortalAccessState](../app/Services/Portal/PortalAccessState.php) dan [PortalRole](../app/Services/Portal/PortalRole.php). Pemanggil yang masih memakai array menerima nilai sesi yang sama.
 - [RequireLocalDevelopmentProfile](../app/Http/Middleware/RequireLocalDevelopmentProfile.php) menjaga batas profil development. [RequireLocalPortalFixture](../app/Http/Middleware/RequireLocalPortalFixture.php) menjaga batas Fixtures.
 - [WorkflowContentionTest](../tests/Integration/MySql/WorkflowContentionTest.php) menyediakan pemeriksaan locking dengan dua koneksi MySQL. Ikuti profil database uji pada [README](../README.md#workflow-dan-batas-http).
 - Tes Production Portal mencakup moodboard, agenda, dan output. Tes foto Fixtures juga mencakup penjadwalan agenda produksi Fixtures.

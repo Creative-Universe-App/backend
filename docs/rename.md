@@ -161,3 +161,6 @@ tests/Support/InteractsWithDevelopmentPortal.php
 docs/domains.md
 docs/recipes.md
 docs/debt.md
+app/Services/Portal/PortalAccessState.php
+app/Services/Portal/PortalActor.php
+app/Services/Portal/PortalRole.php

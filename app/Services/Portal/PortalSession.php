@@ -25,26 +25,36 @@ final class PortalSession
         $request->session()->put([
             self::TOKEN => $token,
             self::PROVIDER => $provider,
-            self::LIMITED => $state !== 'completed',
+            self::LIMITED => $state !== PortalAccessState::Completed->value,
         ]);
     }
 
     /** @return array{user: User, device: int, provider: string, state: string, role: ?string} */
     public function current(Request $request): array
     {
+        return $this->currentActor($request)->toSessionArray();
+    }
+
+    public function currentActor(Request $request): PortalActor
+    {
         return $this->resolve($request, refreshBrowser: true);
     }
 
     public function transaction(Request $request, Closure $action): mixed
     {
+        return $this->transactionAsActor($request, fn (PortalActor $actor) => $action($actor->toSessionArray()));
+    }
+
+    public function transactionAsActor(Request $request, Closure $action): mixed
+    {
         // Finish any promotion before the action starts. A rolled-back domain write must
         // not restore the old registry token after the browser has switched sessions.
-        $this->current($request);
+        $this->currentActor($request);
 
         return DB::transaction(fn () => $action($this->resolve($request, refreshBrowser: false)), 3);
     }
 
-    private function resolve(Request $request, bool $refreshBrowser): array
+    private function resolve(Request $request, bool $refreshBrowser): PortalActor
     {
         $user = Auth::guard('web')->user();
         $token = $request->session()->get(self::TOKEN);
@@ -59,18 +69,18 @@ final class PortalSession
         }
 
         if ($provider === 'local') {
-            $state = 'completed';
+            $state = PortalAccessState::Completed->value;
             $role = $this->developmentAccounts->isProvisionedPortalAccount($user->id)
                 ? $this->developmentAccounts->role($user->id)
-                : ($this->devices->role($user->id) === 'admin' ? 'admin' : null);
+                : ($this->devices->role($user->id) === PortalRole::Admin->value ? PortalRole::Admin->value : null);
             $allowed = $role !== null && $this->access->restriction($user->id) === null;
         } else {
-            $state = DB::table('onboarding_states')->where('user_id', $user->id)->value('status') ?? 'onboarding_required';
+            $state = DB::table('onboarding_states')->where('user_id', $user->id)->value('status') ?? PortalAccessState::OnboardingRequired->value;
             $access = DB::table('user_roles')->where('user_id', $user->id)->first(['role', 'access_enabled']);
             $role = $access?->role;
             $allowed = $this->access->restriction($user->id) === null && match ($state) {
-                'onboarding_required', 'pending' => $access === null,
-                'completed' => $access?->access_enabled && ($role === 'member' || $this->access->hasCreativeMembership($user->id, $role)),
+                PortalAccessState::OnboardingRequired->value, PortalAccessState::Pending->value => $access === null,
+                PortalAccessState::Completed->value => $access?->access_enabled && ($role === PortalRole::Member->value || $this->access->hasCreativeMembership($user->id, $role)),
                 default => false,
             };
         }
@@ -81,7 +91,7 @@ final class PortalSession
             }
             abort(403);
         }
-        if ($state === 'completed' && $request->session()->get(self::LIMITED) === true) {
+        if ($state === PortalAccessState::Completed->value && $request->session()->get(self::LIMITED) === true) {
             abort_unless($refreshBrowser, 409);
             $newToken = bin2hex(random_bytes(32));
             abort_unless($this->devices->rotate($user->id, $token, $newToken), 401);
@@ -89,7 +99,13 @@ final class PortalSession
             $request->session()->put([self::TOKEN => $newToken, self::LIMITED => false]);
         }
 
-        return compact('user', 'device', 'provider', 'state', 'role');
+        return new PortalActor(
+            $user,
+            $device,
+            $provider,
+            PortalAccessState::from($state),
+            $role === null ? null : (PortalRole::tryFrom($role) ?? $role),
+        );
     }
 
     public function hasRejectedOnboarding(Request $request): bool
