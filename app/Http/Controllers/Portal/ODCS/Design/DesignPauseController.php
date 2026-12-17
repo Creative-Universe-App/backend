@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Portal\ODCS\Design;
 
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Design\DesignWorkPauses;
-use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
@@ -17,7 +17,7 @@ final class DesignPauseController
     public function __construct(
         private PortalSession $sessions,
         private DesignWorkPauses $workflow,
-        private PortalDesignRequestAccess $access,
+        private DesignRequestAccess $access,
         private PortalAccountAccess $accounts,
     ) {}
 
@@ -25,12 +25,12 @@ final class DesignPauseController
     {
         $current = $this->sessions->current($request);
         $role = $current['role'];
-        abort_unless($current['state'] === 'completed' && in_array($role, ['manager', ...PortalDesignRequestAccess::DESIGNER_ROLES], true), 403);
+        abort_unless($current['state'] === 'completed' && in_array($role, ['manager', ...DesignRequestAccess::DESIGNER_ROLES], true), 403);
         $input = $request->validate([
             'design_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'status' => ['sometimes', 'required', 'in:pending,approved,rejected,superseded'],
         ]);
-        $subordinates = array_values(array_filter(PortalDesignRequestAccess::DESIGNER_ROLES, fn ($roleToManage) => $this->accounts->canManage($role, $roleToManage)));
+        $subordinates = array_values(array_filter(DesignRequestAccess::DESIGNER_ROLES, fn ($roleToManage) => $this->accounts->canManage($role, $roleToManage)));
         $queue = DB::table('design_work_pauses as pauses')->join('design_work_sessions as sessions', 'sessions.id', '=', 'pauses.work_session_id')
             ->join('design_requests as tasks', 'tasks.id', '=', 'sessions.design_request_id')
             ->join('user_roles as roles', 'roles.user_id', '=', 'tasks.designer_id')
@@ -73,7 +73,7 @@ final class DesignPauseController
             if ($direct) {
                 $this->requireSupervisor($current, $task);
             } else {
-                abort_unless($current['state'] === 'completed' && in_array($current['role'], PortalDesignRequestAccess::DESIGNER_ROLES, true), 403);
+                abort_unless($current['state'] === 'completed' && in_array($current['role'], DesignRequestAccess::DESIGNER_ROLES, true), 403);
                 abort_unless($actor === $task->designer_id, 404);
             }
             $input = $request->validate([

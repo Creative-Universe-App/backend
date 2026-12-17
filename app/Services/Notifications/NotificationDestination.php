@@ -2,7 +2,7 @@
 
 namespace App\Services\Notifications;
 
-use App\Services\Design\PortalDesignRequestAccess;
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Messages\PortalMessageAccess;
 use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Retail\RetailKvAccess;
@@ -16,7 +16,7 @@ final class NotificationDestination
         private PortalNotificationStore $store,
         private LoginTicketAccess $loginTickets,
         private PortalMessageAccess $messages,
-        private PortalDesignRequestAccess $design,
+        private DesignRequestAccess $design,
         private RetailKvAccess $retail,
         private SupportTicketAccess $supportTickets,
     ) {}

@@ -101,9 +101,9 @@ final class SpecialDesignWork
         $tasks = DB::table('design_special_milestones')->where('project_id', $project);
         if (! $leader) {
             if ($work->kind === 'external') {
-                abort_unless($work->created_by === $actor && in_array($current->roleValue(), PortalDesignRequestAccess::DESIGNER_ROLES, true), 404);
+                abort_unless($work->created_by === $actor && in_array($current->roleValue(), DesignRequestAccess::DESIGNER_ROLES, true), 404);
             } else {
-                abort_unless(in_array($current->roleValue(), PortalDesignRequestAccess::DESIGNER_ROLES, true) && (clone $tasks)->where('designer_id', $actor)->exists(), 404);
+                abort_unless(in_array($current->roleValue(), DesignRequestAccess::DESIGNER_ROLES, true) && (clone $tasks)->where('designer_id', $actor)->exists(), 404);
                 $tasks->where('designer_id', $actor);
             }
         }
@@ -138,7 +138,7 @@ final class SpecialDesignWork
 
     private function designer(int $id): bool
     {
-        return $this->accounts->activeAccounts()->where('users.id', $id)->whereIn('user_roles.role', PortalDesignRequestAccess::DESIGNER_ROLES)->exists();
+        return $this->accounts->activeAccounts()->where('users.id', $id)->whereIn('user_roles.role', DesignRequestAccess::DESIGNER_ROLES)->exists();
     }
 
     private function externalCategory(string $category): bool
@@ -148,7 +148,7 @@ final class SpecialDesignWork
 
     private function allowedExternal(PortalActor $current, string $category): bool
     {
-        return $current->state === PortalAccessState::Completed && in_array($current->roleValue(), PortalDesignRequestAccess::DESIGNER_ROLES, true)
+        return $current->state === PortalAccessState::Completed && in_array($current->roleValue(), DesignRequestAccess::DESIGNER_ROLES, true)
             && $this->externalCategory($category) && DB::table('design_external_grants')->where(['designer_id' => $current->user->id, 'category' => $category])->whereNull('revoked_at')->exists();
     }
 

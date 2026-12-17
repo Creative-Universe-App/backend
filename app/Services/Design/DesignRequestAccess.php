@@ -11,7 +11,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
-final class PortalDesignRequestAccess
+final class DesignRequestAccess
 {
     public const DESIGNER_ROLES = [PortalRole::CreativeDesigner->value, PortalRole::Spv->value];
 
@@ -98,7 +98,7 @@ final class PortalDesignRequestAccess
 
     public function assigned(PortalActor $current, int $design, bool $lock = false): object
     {
-        abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), PortalDesignRequestAccess::DESIGNER_ROLES, true), 403);
+        abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), DesignRequestAccess::DESIGNER_ROLES, true), 403);
         $row = $this->find($design, lock: $lock);
         abort_unless($row->designer_id === $current->user->id, 404);
 

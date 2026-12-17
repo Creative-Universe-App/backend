@@ -2,7 +2,7 @@
 
 namespace App\Services\Messages;
 
-use App\Services\Design\PortalDesignRequestAccess;
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
@@ -46,7 +46,7 @@ final class PortalMessageAccess
                     ->whereColumn('requests.conversation_id', 'conversations.id')
                     ->where(function (Builder $participants) use ($actor, $current): void {
                         $participants->where('drafts.user_id', $actor);
-                        if (in_array($current['role'], PortalDesignRequestAccess::DESIGNER_ROLES, true)) {
+                        if (in_array($current['role'], DesignRequestAccess::DESIGNER_ROLES, true)) {
                             $participants->orWhere('requests.designer_id', $actor);
                         }
                     }));

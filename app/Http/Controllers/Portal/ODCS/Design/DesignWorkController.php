@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Portal\ODCS\Design;
 
 use App\Services\Design\DesignOutputReviews;
 use App\Services\Design\DesignOutputs;
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Design\DesignUrgency;
-use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Design\ReassignDesignWork;
 use App\Services\Design\StartDesignWork;
 use App\Services\Portal\PortalActor;
@@ -21,7 +21,7 @@ final class DesignWorkController
         private PortalSession $sessions,
         private ReassignDesignWork $reassignWork,
         private DesignOutputReviews $reviews,
-        private PortalDesignRequestAccess $access,
+        private DesignRequestAccess $access,
         private DesignOutputs $outputs,
         private StartDesignWork $startWork,
         private DesignUrgency $urgency,

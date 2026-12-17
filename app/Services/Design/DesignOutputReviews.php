@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 final class DesignOutputReviews
 {
-    public function __construct(private PortalDesignRequestAccess $access, private DesignTimer $timer, private PortalNotificationStore $notifications, private DesignPlanning $planning) {}
+    public function __construct(private DesignRequestAccess $access, private DesignTimer $timer, private PortalNotificationStore $notifications, private DesignPlanning $planning) {}
 
     public function reviewBySupervisor(int $design, object $task, int $reviewer, array $input): array
     {

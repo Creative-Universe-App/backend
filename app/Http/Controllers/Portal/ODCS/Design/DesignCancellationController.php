@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Portal\ODCS\Design;
 
 use App\Services\Design\DesignCancellations;
-use App\Services\Design\PortalDesignRequestAccess;
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
@@ -15,7 +15,7 @@ final class DesignCancellationController
     public function __construct(
         private PortalSession $sessions,
         private DesignCancellations $workflow,
-        private PortalDesignRequestAccess $access,
+        private DesignRequestAccess $access,
     ) {}
 
     public function index(Request $request): JsonResponse

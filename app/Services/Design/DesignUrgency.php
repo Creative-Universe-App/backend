@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 final class DesignUrgency
 {
-    public function __construct(private PortalDesignRequestAccess $access, private DesignPlanning $planning) {}
+    public function __construct(private DesignRequestAccess $access, private DesignPlanning $planning) {}
 
     public function request(PortalActor $current, int $design, Closure $validate): array
     {

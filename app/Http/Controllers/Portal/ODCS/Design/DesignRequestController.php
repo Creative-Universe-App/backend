@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Portal\ODCS\Design;
 use App\Services\Design\AcceptDesignBrief;
 use App\Services\Design\ChangeDesignTarget;
 use App\Services\Design\DesignBriefs;
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Design\DesignRequestStatus;
-use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Portal\PortalActor;
 use App\Services\Portal\PortalSession;
 use Illuminate\Http\JsonResponse;
@@ -19,7 +19,7 @@ final class DesignRequestController
     public function __construct(
         private PortalSession $sessions,
         private AcceptDesignBrief $acceptBrief,
-        private PortalDesignRequestAccess $access,
+        private DesignRequestAccess $access,
         private DesignBriefs $briefs,
         private ChangeDesignTarget $targets,
     ) {}

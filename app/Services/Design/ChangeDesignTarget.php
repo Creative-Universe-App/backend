@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 final class ChangeDesignTarget
 {
     public function __construct(
-        private PortalDesignRequestAccess $access,
+        private DesignRequestAccess $access,
         private DesignPlanning $planning,
         private DesignBriefs $briefs,
     ) {}

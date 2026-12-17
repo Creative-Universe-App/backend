@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Portal\Operations;
 
-use App\Services\Design\PortalDesignRequestAccess;
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalDatabaseHealth;
@@ -39,7 +39,7 @@ final class OperationsController
         ]])->header('Cache-Control', 'private, no-store');
     }
 
-    public function leadership(Request $request, PortalAccountAccess $accounts, PortalDesignRequestAccess $designAccess): JsonResponse
+    public function leadership(Request $request, PortalAccountAccess $accounts, DesignRequestAccess $designAccess): JsonResponse
     {
         $current = $this->sessions->current($request);
         abort_unless($current['state'] === 'completed' && in_array($current['role'], CreativeRoleGroups::CREATIVE_LEADERS, true), 403);
@@ -72,7 +72,7 @@ final class OperationsController
         ]])->header('Cache-Control', 'private, no-store');
     }
 
-    public function leadershipDesign(Request $request, PortalDesignRequestAccess $designAccess): JsonResponse
+    public function leadershipDesign(Request $request, DesignRequestAccess $designAccess): JsonResponse
     {
         $current = $this->sessions->current($request);
         $list = $designAccess->supervised($current)->orderByDesc('requests.id')

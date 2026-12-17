@@ -15,7 +15,7 @@ final class AcceptDesignBrief
         private DesignPlanning $planning,
         private DesignBriefs $briefs,
         private PortalNotificationStore $notifications,
-        private PortalDesignRequestAccess $access,
+        private DesignRequestAccess $access,
     ) {}
 
     public function accept(int $design, object $row, int $expected): bool

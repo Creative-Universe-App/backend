@@ -2,7 +2,7 @@
 
 namespace App\Services\Messages;
 
-use App\Services\Design\PortalDesignRequestAccess;
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
@@ -62,7 +62,7 @@ final class SendConversationMessage
         abort_if($recipient === null, 409);
         $role = $this->accounts->activeAccounts()->where('users.id', $recipient->user_id)->value('user_roles.role');
         if ($type === 'design') {
-            abort_unless($role !== null && ($actor === $assignment->designer_id || in_array($role, PortalDesignRequestAccess::DESIGNER_ROLES, true)), 403);
+            abort_unless($role !== null && ($actor === $assignment->designer_id || in_array($role, DesignRequestAccess::DESIGNER_ROLES, true)), 403);
         } elseif ($type === 'support') {
             abort_unless($ticket !== null && $ticket->status !== 'resolved' && $role !== null, 403);
             abort_unless($actor === $ticket->assignee_user_id || in_array($role, ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);

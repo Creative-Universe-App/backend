@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Portal\ODCS\Design;
 
-use App\Services\Design\PortalDesignRequestAccess;
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Portal\PortalSession;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 final class DesignHandoffController
 {
-    public function __construct(private PortalSession $sessions, private PortalDesignRequestAccess $access) {}
+    public function __construct(private PortalSession $sessions, private DesignRequestAccess $access) {}
 
     public function choose(Request $request, int $design): Response
     {
@@ -44,7 +44,7 @@ final class DesignHandoffController
             abort_if($row === null, 409);
             $actor = $current['user']->id;
             abort_unless($row->mode === 'softfile' ? $task->user_id === $actor
-                : $task->designer_id === $actor && in_array($current['role'], PortalDesignRequestAccess::DESIGNER_ROLES, true), 404);
+                : $task->designer_id === $actor && in_array($current['role'], DesignRequestAccess::DESIGNER_ROLES, true), 404);
             if ($row->confirmed_at !== null) {
                 abort_unless($row->confirmed_by === $actor, 409);
 

@@ -13,7 +13,7 @@ final class DesignBriefs
     public function __construct(
         private DesignPlanning $planning,
         private PortalNotificationStore $notifications,
-        private PortalDesignRequestAccess $access,
+        private DesignRequestAccess $access,
     ) {}
 
     public function newRequest(object $draft, int $author): int

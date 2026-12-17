@@ -2,7 +2,7 @@
 
 namespace App\Services\Portal;
 
-use App\Services\Design\PortalDesignRequestAccess;
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Messages\PortalMessageAccess;
 use App\Services\Notifications\NotificationDestination;
 use App\Services\Support\SupportTicketAccess;
@@ -13,7 +13,7 @@ final class PortalHomeProjection
     public function __construct(
         private PortalAccountAccess $access,
         private NotificationDestination $notificationDestinations,
-        private PortalDesignRequestAccess $designAccess,
+        private DesignRequestAccess $designAccess,
         private PortalMessageAccess $messageAccess,
         private SupportTicketAccess $ticketAccess,
     ) {}
@@ -88,7 +88,7 @@ final class PortalHomeProjection
         }
         $home['modules'] = (object) $modules;
         $home['active_work'] = [];
-        if (in_array($current['role'], PortalDesignRequestAccess::DESIGNER_ROLES, true)) {
+        if (in_array($current['role'], DesignRequestAccess::DESIGNER_ROLES, true)) {
             $home['active_work'] = $this->designAccess->visible($current)
                 ->where('requests.designer_id', $current['user']->id)->whereNotNull('requests.accepted_at')
                 ->whereNotIn('requests.status', ['completed', 'cancelled'])

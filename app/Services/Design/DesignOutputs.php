@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 final class DesignOutputs
 {
     public function __construct(
-        private PortalDesignRequestAccess $access,
+        private DesignRequestAccess $access,
         private DesignTimer $timer,
         private DesignOutputReviews $reviews,
     ) {}

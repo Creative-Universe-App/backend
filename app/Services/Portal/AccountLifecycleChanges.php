@@ -2,7 +2,7 @@
 
 namespace App\Services\Portal;
 
-use App\Services\Design\PortalDesignRequestAccess;
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Production\ProductionAssignments;
 use Carbon\CarbonImmutable;
@@ -16,7 +16,7 @@ final class AccountLifecycleChanges
         private PortalAccountAccess $access,
         private DeviceSessionRegistry $devices,
         private PortalNotificationStore $notifications,
-        private PortalDesignRequestAccess $design,
+        private DesignRequestAccess $design,
         private ProductionAssignments $production,
     ) {}
 
@@ -69,7 +69,7 @@ final class AccountLifecycleChanges
         $transition = $this->access->auditAdministration($account, $actor, 'resigned', [
             'previous_role' => $target->role, 'previous_department_id' => $target->department_id,
         ]);
-        if (in_array($target->role, PortalDesignRequestAccess::DESIGNER_ROLES, true)) {
+        if (in_array($target->role, DesignRequestAccess::DESIGNER_ROLES, true)) {
             $this->notifyDesignReview($account, $transition);
         }
         if (in_array($target->role, ['creative_video', 'creative_video_analyst', 'content_creator'], true)) {
@@ -150,7 +150,7 @@ final class AccountLifecycleChanges
             'previous_role' => $fromRole, 'role' => $toRole,
             'expired_assessment_hrd_grants' => $ended,
         ], $reason);
-        if (in_array($fromRole, PortalDesignRequestAccess::DESIGNER_ROLES, true) && ! in_array($toRole, PortalDesignRequestAccess::DESIGNER_ROLES, true)) {
+        if (in_array($fromRole, DesignRequestAccess::DESIGNER_ROLES, true) && ! in_array($toRole, DesignRequestAccess::DESIGNER_ROLES, true)) {
             $this->notifyDesignReview($account, $transition);
         }
         if ($fromRole !== $toRole && in_array($fromRole, ['creative_video', 'creative_video_analyst', 'content_creator'], true)) {

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Portal\ODCS\Design;
 
 use App\Services\Design\DecideDesignReplacement;
-use App\Services\Design\PortalDesignRequestAccess;
+use App\Services\Design\DesignRequestAccess;
 use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
@@ -16,14 +16,14 @@ final class DesignReplacementController
     public function __construct(
         private PortalSession $sessions,
         private DecideDesignReplacement $workflow,
-        private PortalDesignRequestAccess $access,
+        private DesignRequestAccess $access,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
         $current = $this->sessions->current($request);
         $leader = in_array($current['role'], CreativeRoleGroups::CREATIVE_LEADERS, true);
-        abort_unless($current['state'] === 'completed' && ($leader || in_array($current['role'], PortalDesignRequestAccess::DESIGNER_ROLES, true)), 403);
+        abort_unless($current['state'] === 'completed' && ($leader || in_array($current['role'], DesignRequestAccess::DESIGNER_ROLES, true)), 403);
         $input = $request->validate([
             'design_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'status' => ['sometimes', 'required', 'in:pending,approved,rejected,superseded'],
@@ -44,7 +44,7 @@ final class DesignReplacementController
     public function propose(Request $request, int $design): JsonResponse
     {
         return $this->sessions->transaction($request, function (array $current) use ($request, $design): JsonResponse {
-            abort_unless($current['state'] === 'completed' && in_array($current['role'], PortalDesignRequestAccess::DESIGNER_ROLES, true), 403);
+            abort_unless($current['state'] === 'completed' && in_array($current['role'], DesignRequestAccess::DESIGNER_ROLES, true), 403);
             $task = $this->access->task($design, lock: true);
             $actor = $current['user']->id;
             abort_unless($task->designer_id === $actor, 404);
