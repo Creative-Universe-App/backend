@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('api/odcs/production/agendas')->middleware(RequireLocalPortalFixture::class)
     ->controller(PhotoController::class)->group(function () {
-        Route::post('/', 'schedule');
-        Route::get('{agenda}', 'agenda')->whereNumber('agenda');
-        Route::post('{agenda}/finish', 'finishAgenda')->whereNumber('agenda');
+        Route::post('/', 'schedule')->name('fixture.odcs.production.agendas.schedule');
+        Route::get('{agenda}', 'agenda')->name('fixture.odcs.production.agendas.show')->whereNumber('agenda');
+        Route::post('{agenda}/finish', 'finishAgenda')->name('fixture.odcs.production.agendas.finish')->whereNumber('agenda');
     });
