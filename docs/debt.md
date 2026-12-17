@@ -15,7 +15,7 @@ Status **Terbuka** berarti temuan masih berlaku. **Menunggu keputusan** berarti 
 | BE-07 | Empat class Design memakai prefix `Portal` dalam namespace yang sudah memuat konteks domain. Rename berisiko meninggalkan import atau referensi dinamis. | [DesignBriefs](../app/Services/Design/DesignBriefs.php), [DesignPlanning](../app/Services/Design/DesignPlanning.php), [DesignRequestAccess](../app/Services/Design/DesignRequestAccess.php), dan [DesignTimer](../app/Services/Design/DesignTimer.php). | Selesai · Fase 5. Empat service berganti nama beserta referensi dan indeksnya. Project Owner menyetujui pengecualian untuk dua commit atomik yang mencakup 14 dan 27 file. | Project Owner dan Maintainer backend |
 | BE-08 | README sebelumnya menyebut method internal tanpa peta domain, resep endpoint, atau register utang. | [Dokumentasi teknis README](../README.md#dokumentasi-teknis), [peta domain](domains.md), dan [resep endpoint](recipes.md). | Selesai · Fase 1 | Maintainer backend |
 | BE-09 | Pint global gagal pada baseline. | `vendor/bin/pint --test --cache-file=/dev/null` keluar 1 pada [RetailController Fixture](../app/Http/Controllers/Fixtures/Retail/RetailController.php). Aturan yang dilaporkan adalah `unary_operator_spaces`, `braces_position`, `not_operator_with_successor_space`, `single_line_empty_body`, dan `no_extra_blank_lines`. | Terbuka · catat pada baseline, jalankan Pint pada PHP yang disentuh. | Maintainer backend |
-| BE-10 | Pemodelan Eloquent, squash migrasi dan panjang nama indeks MySQL memerlukan kajian terpisah. | [Standar data](architecture.md#data-architecture) dan [profil uji MySQL](../README.md#workflow-dan-batas-http). | Menunggu persetujuan tertulis · Fase 6 | Project Owner dan Maintainer backend |
+| BE-10 | Pemodelan Eloquent, squash migrasi dan panjang nama indeks MySQL memerlukan kajian terpisah. | [Standar data](architecture.md#data-architecture) dan [profil uji MySQL](../README.md#workflow-dan-batas-http). | Kajian selesai · [hasil audit data](#hasil-kajian-data-fase-6). Perubahan model atau skema membutuhkan keputusan tersendiri. | Project Owner dan Maintainer backend |
 
 ## Ulangi pengukuran
 
@@ -102,3 +102,34 @@ Lima query yang tersisa membaca histori event brief, hubungan pengganti, rating,
 Bandingkan dengan `5bba70d`. Ada **301** registrasi dan **300** nama unik. Seluruh **41** nama aksi sebelumnya serta URL yang dihasilkannya dipertahankan. Sebanyak **25** entry dengan nama prefix grup dan **234** entry aplikasi tanpa nama mendapat nama aksi. Route health framework `/up` tetap memakai registrasi bawaan.
 
 Gunakan `php artisan route:list --json -v` untuk memeriksa metode, URI, handler, dan middleware. Perbandingan terhadap registrasi awal juga mencakup urutan, parameter, binding, constraint, dan pencocokan nama pada [gerbang MySQL Portal](../app/Http/Middleware/RequireLocalDevelopmentProfile.php). Nama baru pada route manajemen akun memakai `portal.accounts.*`, sehingga tetap di luar pola `portal.account.*` untuk akun sendiri. Uji `php artisan route:cache` dengan path cache terisolasi.
+
+## Hasil kajian data Fase 6
+
+Kajian memakai checkout backend `6392472`. Tiga keputusan berikut dapat ditinjau terpisah.
+
+| Topik | Bukti | Keputusan yang diusulkan |
+| --- | --- | --- |
+| Eloquent | [User](../app/Models/User.php) sudah menjadi model autentikasi. Katalog departemen dipakai oleh [profil](../app/Services/Portal/PortalProfileChanges.php), [transfer akun](../app/Services/Portal/AccountLifecycleChanges.php), dan provisioning. Workflow [claim Support](../app/Services/Support/ClaimSupportTicket.php) dan [antrean Design](../app/Services/Design/DesignUrgency.php) memakai lock, urutan query, dan replay eksplisit. | Pertahankan Query Builder. Jika relasi akun–departemen kelak dipakai berulang pada beberapa pemanggil, uji satu pilot pembacaan dengan proyeksi, nilai null, akses dan penghitungan query yang setara. Pertahankan Query Builder untuk jalur tulis yang membutuhkan locking. |
+| Squash migrasi | Terdapat 68 file migrasi dan semuanya lulus pada instalasi MySQL bersih. [AccountMigrationLifecycleTest](../tests/Feature/Portal/Account/AccountMigrationLifecycleTest.php) menjaga upgrade dan rollback yang mempertahankan katalog serta penolakan saat riwayat identitas berisiko hilang. [Baseline rilis](../../docs/ARCHITECTURE_BASELINE.md#5-blocker-development-integrasi-dan-produksi) masih memuat gerbang host dan recovery. Keadaan staging dan database target belum diverifikasi dalam kajian ini. | Pertahankan riwayat. Sebelum squash, Release Owner perlu menginventarisasi semua database yang sudah dimigrasi dan menyetujui baseline. Buktikan instalasi kosong, upgrade dari snapshot yang didukung, serta restore pada engine dan patch target. |
+| Panjang indeks MySQL | Pada MySQL **8.4.13**, **68/68** migrasi sesuai inventaris dan menghasilkan **138 tabel** serta **381 indeks**. **0** indeks melampaui 64 karakter. Nama foreign key terpanjang berukuran **58** karakter. | Pertahankan nama efektif saat ini. Nama eksplisit yang lebih pendek relevan untuk indeks baru jika nama hasil konvensi mendekati batas. Ulangi audit pada patch MySQL aktual milik host target. |
+
+### Bukti indeks
+
+Hitungan memakai satu baris per pasangan tabel dan indeks, termasuk primary index. Jalankan migrasi pada database MySQL kosong yang terisolasi, verifikasi database aktif, lalu ulangi query berikut.
+
+```sql
+SELECT DISTINCT TABLE_NAME, INDEX_NAME, CHAR_LENGTH(INDEX_NAME) AS name_length
+FROM information_schema.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+ORDER BY name_length DESC, TABLE_NAME, INDEX_NAME;
+```
+
+| Nama indeks efektif | Karakter |
+| --- | ---: |
+| `creative_assessment_reports_assessment_id_source_revision_unique` | 64 |
+| `production_photo_moodboards_production_request_id_version_unique` | 64 |
+| `design_special_milestone_history_milestone_id_revision_unique` | 61 |
+| `fixture_message_notifications_recipient_id_message_id_unique` | 60 |
+| `video_assignment_events_production_request_id_stage_id_index` | 60 |
+
+[Laporan historis](../../docs/feasibility/BACKEND_PRODUCTION_READINESS.md#pengujian-terisolasi) mencatat MySQL 1059 dari nama otomatis sepanjang 66 karakter pada revisi lama. [Migrasi Video Preproduction saat ini](../database/migrations/2026_12_07_120100_create_video_preproduction.php) menetapkan `video_priority_events_request_brief_id_index` secara eksplisit. Instalasi kosong pada revisi dan patch yang diaudit lulus. Hasil ini melengkapi bukti lokal dan [gerbang MySQL cPanel](../../docs/feasibility/CPANEL_COMPATIBILITY.md#mandatory-hosting-requirements-dan-checklist-verifikasi) tetap mengikuti verifikasi host target.
