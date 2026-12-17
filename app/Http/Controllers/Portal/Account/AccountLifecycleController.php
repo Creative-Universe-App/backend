@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers\Portal\Account;
 
+use App\Services\Portal\AccountAccessStatus;
 use App\Services\Portal\AccountLifecycleChanges;
 use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\DeviceSessionRegistry;
+use App\Services\Portal\PortalAccessState;
 use App\Services\Portal\PortalAccountAccess;
+use App\Services\Portal\PortalActor;
+use App\Services\Portal\PortalRole;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -20,21 +24,21 @@ final class AccountLifecycleController
 
     public function index(Request $request): JsonResponse
     {
-        $current = $this->sessions->current($request);
-        abort_unless($current['state'] === 'completed' && in_array($current['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
+        $current = $this->sessions->currentActor($request);
+        abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), [PortalRole::Admin->value, ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
         $input = $request->validate([
             'q' => ['sometimes', 'required', 'string', 'max:150'],
-            'role' => ['sometimes', 'required', Rule::in(['member', ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
+            'role' => ['sometimes', 'required', Rule::in([PortalRole::Member->value, ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
             'department_code' => ['sometimes', 'required', 'string', 'max:50'],
-            'access_status' => ['sometimes', 'required', Rule::in(['active', 'suspended', 'resigned'])],
+            'access_status' => ['sometimes', 'required', Rule::in([AccountAccessStatus::Active->value, AccountAccessStatus::Suspended->value, AccountAccessStatus::Resigned->value])],
         ]);
-        $roles = array_values(array_filter(['member', ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS],
-            fn (string $role) => $this->access->canManage($current['role'], $role)));
+        $roles = array_values(array_filter([PortalRole::Member->value, ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS],
+            fn (string $role) => $this->access->canManage($current->roleValue(), $role)));
         $accounts = DB::table('users')->join('user_roles', 'user_roles.user_id', '=', 'users.id')
             ->join('onboarding_states', 'onboarding_states.user_id', '=', 'users.id')
             ->leftJoin('departments', 'departments.id', '=', 'users.department_id')
             ->leftJoin('portal_account_restrictions as restrictions', 'restrictions.user_id', '=', 'users.id')
-            ->where('onboarding_states.status', 'completed')->whereIn('user_roles.role', $roles)
+            ->where('onboarding_states.status', PortalAccessState::Completed->value)->whereIn('user_roles.role', $roles)
             ->whereExists(DB::table('auth_identities')->whereColumn('auth_identities.user_id', 'users.id')
                 ->where('provider', 'doran')->where('provider_subject', 'like', 'sandbox:%'))
             ->when(isset($input['q']), fn (Builder $query) => $query->where(function (Builder $query) use ($input) {
@@ -46,15 +50,15 @@ final class AccountLifecycleController
             ->when(isset($input['role']), fn (Builder $query) => $query->where('user_roles.role', $input['role']))
             ->when(isset($input['department_code']), fn (Builder $query) => $query->where('departments.code', $input['department_code']))
             ->when(isset($input['access_status']), function (Builder $query) use ($input) {
-                if ($input['access_status'] === 'resigned') {
-                    $query->where('restrictions.status', 'resigned');
-                } elseif ($input['access_status'] === 'suspended') {
-                    $query->where('restrictions.status', 'suspended')
+                if ($input['access_status'] === AccountAccessStatus::Resigned->value) {
+                    $query->where('restrictions.status', AccountAccessStatus::Resigned->value);
+                } elseif ($input['access_status'] === AccountAccessStatus::Suspended->value) {
+                    $query->where('restrictions.status', AccountAccessStatus::Suspended->value)
                         ->where(fn (Builder $query) => $query->whereNull('restrictions.resumes_at')->orWhere('restrictions.resumes_at', '>', now()));
                 } else {
                     $query->where('user_roles.access_enabled', true)
                         ->where(fn (Builder $query) => $query->whereNull('restrictions.status')->orWhere(fn (Builder $expired) => $expired
-                            ->where('restrictions.status', 'suspended')->whereNotNull('restrictions.resumes_at')->where('restrictions.resumes_at', '<=', now())));
+                            ->where('restrictions.status', AccountAccessStatus::Suspended->value)->whereNotNull('restrictions.resumes_at')->where('restrictions.resumes_at', '<=', now())));
                 }
             })
             ->orderBy('users.name')->orderBy('users.id')
@@ -65,7 +69,7 @@ final class AccountLifecycleController
 
     public function show(Request $request, int $account): JsonResponse
     {
-        $current = $this->sessions->current($request);
+        $current = $this->sessions->currentActor($request);
         $this->managedAccount($current, $account);
         $profile = DB::table('users')->join('user_roles', 'user_roles.user_id', '=', 'users.id')
             ->leftJoin('departments', 'departments.id', '=', 'users.department_id')
@@ -85,9 +89,9 @@ final class AccountLifecycleController
 
     public function history(Request $request, int $account): JsonResponse
     {
-        $current = $this->sessions->current($request);
-        $localAdmin = $current['state'] === 'completed' && $current['role'] === 'admin' && $current['provider'] === 'local'
-            && DB::table('user_roles')->where(['user_id' => $account, 'role' => 'admin'])
+        $current = $this->sessions->currentActor($request);
+        $localAdmin = $current->state === PortalAccessState::Completed && $current->role === PortalRole::Admin && $current->provider === 'local'
+            && DB::table('user_roles')->where(['user_id' => $account, 'role' => PortalRole::Admin->value])
                 ->whereExists(DB::table('auth_identities')->whereColumn('auth_identities.user_id', 'user_roles.user_id')
                     ->where('provider', 'local')->where('provider_subject', 'like', 'dev-admin:%'))->exists();
         if (! $localAdmin) {
@@ -109,7 +113,7 @@ final class AccountLifecycleController
 
     public function suspend(Request $request, int $account): Response
     {
-        $this->sessions->transaction($request, function (array $current) use ($request, $account): void {
+        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
             [$actor, $target] = $this->managedAccount($current, $account);
             $data = $request->validate(['reason' => ['required', 'string', 'max:1000'], 'end_date' => ['sometimes', 'required', 'date_format:Y-m-d']]);
             $this->lifecycle->suspend($account, $actor, $target, $data);
@@ -120,7 +124,7 @@ final class AccountLifecycleController
 
     public function resume(Request $request, int $account): Response
     {
-        $this->sessions->transaction($request, function (array $current) use ($account): void {
+        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($account): void {
             [$actor, $target] = $this->managedAccount($current, $account);
             $this->lifecycle->resume($account, $actor, $target);
         });
@@ -130,7 +134,7 @@ final class AccountLifecycleController
 
     public function resign(Request $request, int $account): Response
     {
-        $this->sessions->transaction($request, function (array $current) use ($account): void {
+        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($account): void {
             [$actor, $target] = $this->managedAccount($current, $account);
             $this->lifecycle->resign($account, $actor, $target);
         });
@@ -140,12 +144,12 @@ final class AccountLifecycleController
 
     public function reactivate(Request $request, int $account): Response
     {
-        $this->sessions->transaction($request, function (array $current) use ($request, $account): void {
+        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
             [$actor, $target, $actorRole] = $this->managedAccount($current, $account);
-            abort_unless(! $target->access_enabled && $this->access->restriction($account)?->status === 'resigned', 409);
+            abort_unless(! $target->access_enabled && $this->access->restriction($account)?->status === AccountAccessStatus::Resigned->value, 409);
             $data = $request->validate([
                 'department_code' => ['required', 'string', 'max:50'],
-                'role' => ['required', Rule::in(['member', ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
+                'role' => ['required', Rule::in([PortalRole::Member->value, ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
             ]);
             $this->lifecycle->reactivate($account, $actor, $target, $actorRole, $data);
         });
@@ -155,12 +159,12 @@ final class AccountLifecycleController
 
     public function transfer(Request $request, int $account): Response
     {
-        $this->sessions->transaction($request, function (array $current) use ($request, $account): void {
+        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
             [$actor, $target, $actorRole] = $this->managedAccount($current, $account, creativePromotion: $request->input('department_code') === 'creative');
             abort_unless($target->access_enabled && $this->access->restriction($account) === null, 409);
             $data = $request->validate([
                 'department_code' => ['required', 'string', 'max:50'],
-                'role' => ['required_if:department_code,creative', Rule::in(['member', ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
+                'role' => ['required_if:department_code,creative', Rule::in([PortalRole::Member->value, ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
                 'reason' => ['required', 'string', 'max:1000'],
             ]);
             $this->lifecycle->transfer($account, $actor, $target, $actorRole, $data);
@@ -171,10 +175,10 @@ final class AccountLifecycleController
 
     public function transferOwn(Request $request): Response
     {
-        $this->sessions->transaction($request, function (array $current) use ($request): void {
-            abort_unless($current['state'] === 'completed' && $current['role'] === 'member' && $current['provider'] === 'doran', 403);
+        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request): void {
+            abort_unless($current->state === PortalAccessState::Completed && $current->role === PortalRole::Member && $current->provider === 'doran', 403);
             $data = $request->validate(['department_code' => ['required', 'string', 'max:50']]);
-            $this->lifecycle->transferOwn($current['user']->id, $data);
+            $this->lifecycle->transferOwn($current->user->id, $data);
         });
 
         return response()->noContent();
@@ -182,8 +186,8 @@ final class AccountLifecycleController
 
     public function assessmentHrd(Request $request, int $account): Response
     {
-        $this->sessions->transaction($request, function (array $current) use ($request, $account): void {
-            abort_unless($current['role'] === 'admin' && $current['provider'] === 'local', 403);
+        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
+            abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
             [$actor, $target] = $this->managedAccount($current, $account);
             abort_unless($target->role === 'member' && $target->access_enabled && $this->access->restriction($account) === null, 409);
             $request->validate(['granted' => ['required', 'boolean']]);
@@ -210,8 +214,8 @@ final class AccountLifecycleController
 
     public function correctMemberName(Request $request, int $account): Response
     {
-        $this->sessions->transaction($request, function (array $current) use ($request, $account): void {
-            abort_unless($current['role'] === 'admin' && $current['provider'] === 'local', 403);
+        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
+            abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
             [$actor, $target] = $this->managedAccount($current, $account);
             abort_unless($target->role === 'member' && $target->access_enabled && $this->access->restriction($account) === null, 409);
             $data = $request->validate([
@@ -233,8 +237,8 @@ final class AccountLifecycleController
 
     public function revokeSessions(Request $request, int $account): Response
     {
-        $this->sessions->transaction($request, function (array $current) use ($request, $account): void {
-            abort_unless($current['role'] === 'admin' && $current['provider'] === 'local', 403);
+        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
+            abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
             [$actor] = $this->managedAccount($current, $account);
             $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
             $revoked = $this->devices->revokeAllCredentials($account);
@@ -246,19 +250,19 @@ final class AccountLifecycleController
         return response()->noContent();
     }
 
-    private function managedAccount(array $actor, int $account, bool $creativePromotion = false): array
+    private function managedAccount(PortalActor $actor, int $account, bool $creativePromotion = false): array
     {
-        abort_unless($actor['state'] === 'completed' && in_array($actor['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
-        abort_if($actor['user']->id === $account, 403);
+        abort_unless($actor->state === PortalAccessState::Completed && in_array($actor->roleValue(), [PortalRole::Admin->value, ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
+        abort_if($actor->user->id === $account, 403);
         $target = DB::table('user_roles')->join('users', 'users.id', '=', 'user_roles.user_id')
             ->join('onboarding_states', 'onboarding_states.user_id', '=', 'users.id')
-            ->where('users.id', $account)->where('onboarding_states.status', 'completed')
+            ->where('users.id', $account)->where('onboarding_states.status', PortalAccessState::Completed->value)
             ->whereExists(DB::table('auth_identities')->whereColumn('auth_identities.user_id', 'users.id')
                 ->where('provider', 'doran')->where('provider_subject', 'like', 'sandbox:%'))
             ->first(['role', 'access_enabled', 'department_id']);
         abort_if($target === null, 404);
-        abort_unless($this->access->canManage($actor['role'], $target->role) || ($creativePromotion && $target->role === 'member'), 403);
+        abort_unless($this->access->canManage($actor->roleValue(), $target->role) || ($creativePromotion && $target->role === PortalRole::Member->value), 403);
 
-        return [$actor['user']->id, $target, $actor['role']];
+        return [$actor->user->id, $target, $actor->roleValue()];
     }
 }
