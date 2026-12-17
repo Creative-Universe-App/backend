@@ -2,6 +2,9 @@
 
 namespace App\Services\Design;
 
+use App\Services\Portal\PortalAccessState;
+use App\Services\Portal\PortalActor;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 final class ReassignDesignWork
@@ -48,5 +51,13 @@ final class ReassignDesignWork
             'reason' => $input['reason'], 'snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'created_at' => now()]);
 
         return $new;
+    }
+
+    public function byLeader(PortalActor $current, int $design, Closure $validate): int
+    {
+        abort_unless($current->state === PortalAccessState::Completed && $current->isCreativeLeader(), 403);
+        $input = $validate();
+
+        return $this->reassign($current->user->id, $design, $input);
     }
 }

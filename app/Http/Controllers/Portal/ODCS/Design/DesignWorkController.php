@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Portal\ODCS\Design;
 
 use App\Services\Design\DesignOutputReviews;
 use App\Services\Design\DesignRequestStatus;
+use App\Services\Design\DesignUrgency;
 use App\Services\Design\PortalDesignPlanning;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Design\PortalDesignTimer;
@@ -29,6 +30,7 @@ final class DesignWorkController
         private PortalDesignPlanning $planning,
         private PortalDesignTimer $timer,
         private StartDesignWork $startWork,
+        private DesignUrgency $urgency,
     ) {}
 
     public function start(Request $request, int $design): JsonResponse
@@ -38,78 +40,27 @@ final class DesignWorkController
 
     public function requestUrgent(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            abort_unless($current->state === PortalAccessState::Completed, 403);
-            $task = $this->access->task($design, lock: true);
-            abort_unless($task->user_id === $current->user->id, 404);
-            abort_unless($task->status === DesignRequestStatus::Queued->value, 409);
-            $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']])['reason'];
-            $requestRow = DB::table('design_urgent_requests')->where('design_request_id', $design)->first();
-            if ($requestRow !== null) {
-                abort_unless($requestRow->reason === $reason, 409);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $actor) use ($request, $design): JsonResponse {
+            [$result, $created] = $this->urgency->request($actor, $design, fn () => $request->validate(['reason' => ['required', 'string', 'max:1000']])['reason']);
 
-                return response()->json(['id' => $requestRow->id, 'decision' => $requestRow->decision]);
-            }
-            $id = DB::table('design_urgent_requests')->insertGetId(['design_request_id' => $design, 'requested_by' => $current->user->id,
-                'reason' => $reason, 'created_at' => now()]);
-
-            return response()->json(['id' => $id, 'decision' => null], 201);
+            return response()->json($result, $created ? 201 : 200);
         });
     }
 
     public function decideUrgent(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            abort_unless($current->state === PortalAccessState::Completed && $current->isCreativeLeader(), 403);
-            $input = $request->validate(['decision' => ['required', 'in:move,after_next,reject'],
-                'position' => ['required_if:decision,move', 'prohibited_unless:decision,move', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:1000']]);
-            $designer = $this->access->task($design)->designer_id;
-            $this->planning->lockDesigner($designer);
-            $task = $this->access->task($design, lock: true);
-            $query = DB::table('design_urgent_requests')->where('design_request_id', $design);
-            $row = (clone $query)->lockForUpdate()->first();
-            abort_if($row === null, 404);
-            $decision = $input['decision'];
-            $position = isset($input['position']) ? (int) $input['position'] : null;
-            $actor = $current->user->id;
-            if ($row->decision !== null) {
-                abort_unless($row->decision === $decision && $row->decided_by === $actor && $row->position === $position && $row->decision_reason === $input['reason'], 409);
-
-                return response()->json(['affected' => json_decode($row->affected, true, flags: JSON_THROW_ON_ERROR)]);
-            }
-            $affected = [];
-            if ($decision !== 'reject') {
-                abort_unless($task->status === DesignRequestStatus::Queued->value && $task->designer_id === $designer, 409);
-                $order = DB::table('design_requests')->where(['designer_id' => $designer, 'accepted_quadrant' => $task->accepted_quadrant, 'status' => DesignRequestStatus::Queued->value])
-                    ->orderByRaw('case when queue_position is null then 1 else 0 end')->orderBy('queue_position')
-                    ->orderBy('accepted_at')->orderBy('target_date')->orderBy('id')->lockForUpdate()->get(['id', 'target_date']);
-                $index = $order->search(fn (object $item): bool => $item->id === $design);
-                $newIndex = $decision === 'after_next' ? 1 : $position - 1;
-                abort_unless($index !== false && $newIndex < $index, 409);
-                $affected = $order->slice($newIndex, $index - $newIndex)->values()->all();
-                $items = $order->all();
-                $item = array_splice($items, $index, 1);
-                array_splice($items, $newIndex, 0, $item);
-                foreach ($items as $rank => $queued) {
-                    DB::table('design_requests')->where('id', $queued->id)->update(['queue_position' => $rank + 1]);
-                }
-            }
-            $query->update(['decision' => $decision, 'decided_by' => $actor, 'position' => $position, 'decided_at' => now(),
-                'decision_reason' => $input['reason'], 'affected' => json_encode($affected, JSON_THROW_ON_ERROR)]);
-
-            return response()->json(['affected' => $affected]);
-        });
+        return $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => response()->json(
+            $this->urgency->decide($actor, $design, fn () => $request->validate(['decision' => ['required', 'in:move,after_next,reject'],
+                'position' => ['required_if:decision,move', 'prohibited_unless:decision,move', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:1000']])),
+        ));
     }
 
     public function reassign(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            abort_unless($current->state === PortalAccessState::Completed && $current->isCreativeLeader(), 403);
-            $input = $request->validate(['key' => ['required', 'uuid'], 'expected_designer' => ['required', 'integer', 'min:1'],
-                'designer_id' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'in:leave,illness']]);
-
-            return response()->json(['designer_id' => $this->reassignWork->reassign($current->user->id, $design, $input)]);
-        });
+        return $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => response()->json([
+            'designer_id' => $this->reassignWork->byLeader($actor, $design, fn () => $request->validate(['key' => ['required', 'uuid'], 'expected_designer' => ['required', 'integer', 'min:1'],
+                'designer_id' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'in:leave,illness']])),
+        ]));
     }
 
     public function submitOutput(Request $request, int $design): JsonResponse

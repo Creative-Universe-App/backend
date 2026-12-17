@@ -172,3 +172,4 @@ app/Services/Portal/AccountAccessStatus.php
 app/Services/Design/ChangeDesignTarget.php
 app/Services/Retail/ManageRetailKvTasks.php
 app/Services/Retail/RetailKvFiles.php
+app/Services/Design/DesignUrgency.php
