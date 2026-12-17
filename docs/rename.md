@@ -167,3 +167,4 @@ app/Services/Portal/PortalRole.php
 app/Services/Design/DesignRequestStatus.php
 app/Services/Retail/RetailKvStatus.php
 app/Services/Design/DesignMilestoneStatus.php
+app/Services/Support/SupportTicketStatus.php
