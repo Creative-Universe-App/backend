@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Portal\ODCS\Design;
 
 use App\Services\Design\DesignOutputReviews;
+use App\Services\Design\DesignRequestStatus;
 use App\Services\Design\PortalDesignPlanning;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Design\PortalDesignTimer;
 use App\Services\Design\ReassignDesignWork;
 use App\Services\Design\StartDesignWork;
 use App\Services\Portal\CreativeRoleGroups;
+use App\Services\Portal\PortalAccessState;
+use App\Services\Portal\PortalActor;
+use App\Services\Portal\PortalRole;
 use App\Services\Portal\PortalSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,16 +33,16 @@ final class DesignWorkController
 
     public function start(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transaction($request, fn (array $current) => $this->state($this->startWork->start($current, $design)));
+        return $this->sessions->transactionAsActor($request, fn (PortalActor $current) => $this->state($this->startWork->start($current->toSessionArray(), $design)));
     }
 
     public function requestUrgent(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transaction($request, function (array $current) use ($request, $design): JsonResponse {
-            abort_unless($current['state'] === 'completed', 403);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
+            abort_unless($current->state === PortalAccessState::Completed, 403);
             $task = $this->access->task($design, lock: true);
-            abort_unless($task->user_id === $current['user']->id, 404);
-            abort_unless($task->status === 'queued', 409);
+            abort_unless($task->user_id === $current->user->id, 404);
+            abort_unless($task->status === DesignRequestStatus::Queued->value, 409);
             $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']])['reason'];
             $requestRow = DB::table('design_urgent_requests')->where('design_request_id', $design)->first();
             if ($requestRow !== null) {
@@ -46,7 +50,7 @@ final class DesignWorkController
 
                 return response()->json(['id' => $requestRow->id, 'decision' => $requestRow->decision]);
             }
-            $id = DB::table('design_urgent_requests')->insertGetId(['design_request_id' => $design, 'requested_by' => $current['user']->id,
+            $id = DB::table('design_urgent_requests')->insertGetId(['design_request_id' => $design, 'requested_by' => $current->user->id,
                 'reason' => $reason, 'created_at' => now()]);
 
             return response()->json(['id' => $id, 'decision' => null], 201);
@@ -55,8 +59,8 @@ final class DesignWorkController
 
     public function decideUrgent(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transaction($request, function (array $current) use ($request, $design): JsonResponse {
-            abort_unless($current['state'] === 'completed' && in_array($current['role'], ['manager', 'spv'], true), 403);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
+            abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), CreativeRoleGroups::CREATIVE_LEADERS, true), 403);
             $input = $request->validate(['decision' => ['required', 'in:move,after_next,reject'],
                 'position' => ['required_if:decision,move', 'prohibited_unless:decision,move', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:1000']]);
             $designer = $this->access->task($design)->designer_id;
@@ -67,7 +71,7 @@ final class DesignWorkController
             abort_if($row === null, 404);
             $decision = $input['decision'];
             $position = isset($input['position']) ? (int) $input['position'] : null;
-            $actor = $current['user']->id;
+            $actor = $current->user->id;
             if ($row->decision !== null) {
                 abort_unless($row->decision === $decision && $row->decided_by === $actor && $row->position === $position && $row->decision_reason === $input['reason'], 409);
 
@@ -75,8 +79,8 @@ final class DesignWorkController
             }
             $affected = [];
             if ($decision !== 'reject') {
-                abort_unless($task->status === 'queued' && $task->designer_id === $designer, 409);
-                $order = DB::table('design_requests')->where(['designer_id' => $designer, 'accepted_quadrant' => $task->accepted_quadrant, 'status' => 'queued'])
+                abort_unless($task->status === DesignRequestStatus::Queued->value && $task->designer_id === $designer, 409);
+                $order = DB::table('design_requests')->where(['designer_id' => $designer, 'accepted_quadrant' => $task->accepted_quadrant, 'status' => DesignRequestStatus::Queued->value])
                     ->orderByRaw('case when queue_position is null then 1 else 0 end')->orderBy('queue_position')
                     ->orderBy('accepted_at')->orderBy('target_date')->orderBy('id')->lockForUpdate()->get(['id', 'target_date']);
                 $index = $order->search(fn (object $item): bool => $item->id === $design);
@@ -99,19 +103,19 @@ final class DesignWorkController
 
     public function reassign(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transaction($request, function (array $current) use ($request, $design): JsonResponse {
-            abort_unless($current['state'] === 'completed' && in_array($current['role'], ['manager', 'spv'], true), 403);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
+            abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), CreativeRoleGroups::CREATIVE_LEADERS, true), 403);
             $input = $request->validate(['key' => ['required', 'uuid'], 'expected_designer' => ['required', 'integer', 'min:1'],
                 'designer_id' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'in:leave,illness']]);
 
-            return response()->json(['designer_id' => $this->reassignWork->reassign($current['user']->id, $design, $input)]);
+            return response()->json(['designer_id' => $this->reassignWork->reassign($current->user->id, $design, $input)]);
         });
     }
 
     public function submitOutput(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transaction($request, function (array $current) use ($request, $design): JsonResponse {
-            $task = $this->access->lockAssignedTask($current, $design);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
+            $task = $this->access->lockAssignedTask($current->toSessionArray(), $design);
             $input = $request->validate(['key' => ['required', 'uuid'], 'output' => ['required', 'string', 'max:10000'],
                 'file' => ['sometimes', 'required', 'file', 'max:10240', 'mimes:png,jpg,jpeg,webp,pdf,txt']]);
             $file = $input['file'] ?? null;
@@ -127,7 +131,7 @@ final class DesignWorkController
 
                 return $this->state($task, $existing->version);
             }
-            abort_unless($task->status === 'working', 409);
+            abort_unless($task->status === DesignRequestStatus::Working->value, 409);
             $active = DB::table('design_work_sessions')->where(['design_request_id' => $design, 'active_designer_id' => $task->designer_id])->lockForUpdate()->first();
             abort_if($active === null, 409);
             $version = 1 + (int) $outputs->orderByDesc('version')->lockForUpdate()->value('version');
@@ -141,7 +145,7 @@ final class DesignWorkController
                     'content_hash' => hash('sha256', $bytes), 'contents' => base64_encode($bytes)]);
             }
             $this->timer->stop($active->id, 'output_submitted');
-            DB::table('design_requests')->where('id', $design)->update(['status' => 'spv_review']);
+            DB::table('design_requests')->where('id', $design)->update(['status' => DesignRequestStatus::SpvReview->value]);
 
             return $this->state($this->access->task($design), $version, 201);
         });
@@ -149,10 +153,10 @@ final class DesignWorkController
 
     public function review(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transaction($request, function (array $current) use ($request, $design): JsonResponse {
-            abort_unless($current['state'] === 'completed' && $current['role'] === 'spv', 403);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
+            abort_unless($current->state === PortalAccessState::Completed && $current->role === PortalRole::Spv, 403);
             $task = $this->access->task($design, lock: true);
-            $reviewer = $current['user']->id;
+            $reviewer = $current->user->id;
             $input = $request->validate([
                 'version' => ['required', 'integer', 'min:1'], 'decision' => ['required', 'in:approve,revise'],
                 'reason' => ['required_if:decision,revise', 'nullable', 'string', 'max:4000'],
@@ -165,9 +169,9 @@ final class DesignWorkController
 
     public function estimateMinor(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transaction($request, function (array $current) use ($request, $design): JsonResponse {
-            $this->planning->lockDesigner($current['user']->id);
-            $task = $this->access->lockAssignedTask($current, $design);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
+            $this->planning->lockDesigner($current->user->id);
+            $task = $this->access->lockAssignedTask($current->toSessionArray(), $design);
             $input = $request->validate([
                 'version' => ['required', 'integer', 'min:1'],
                 'minutes' => ['required', 'integer', 'min:1', 'max:37800'],
@@ -185,7 +189,7 @@ final class DesignWorkController
                 return response()->json($existing);
             }
             $latest = DB::table('design_orderer_reviews')->where('design_request_id', $design)->orderByDesc('version')->lockForUpdate()->first();
-            abort_unless($task->status === 'minor_estimate' && $latest?->version === $version && $latest->outcome === 'minor_in_quota', 409);
+            abort_unless($task->status === DesignRequestStatus::MinorEstimate->value && $latest?->version === $version && $latest->outcome === 'minor_in_quota', 409);
             $slots = $this->planning->revisionSlots($task->designer_id, $minutes, $canSplit);
             abort_if($slots === [], 409, 'The revision does not fit without displacing reserved capacity.');
             $revision = DB::table('design_revision_work')->insertGetId($key + [
@@ -197,7 +201,7 @@ final class DesignWorkController
                 $allocations[] = ['revision_id' => $revision, 'work_date' => $date, 'minutes' => $duration];
             }
             DB::table('design_revision_allocations')->insert($allocations);
-            DB::table('design_requests')->where('id', $design)->update(['status' => 'minor_queued']);
+            DB::table('design_requests')->where('id', $design)->update(['status' => DesignRequestStatus::MinorQueued->value]);
 
             return response()->json(DB::table('design_revision_work')->find($revision), 201);
         });
@@ -205,10 +209,10 @@ final class DesignWorkController
 
     public function reviewOrderer(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transaction($request, function (array $current) use ($request, $design): JsonResponse {
-            abort_unless($current['state'] === 'completed', 403);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
+            abort_unless($current->state === PortalAccessState::Completed, 403);
             $task = $this->access->task($design, lock: true);
-            $reviewer = $current['user']->id;
+            $reviewer = $current->user->id;
             abort_unless($task->user_id === $reviewer, 404);
             $input = $request->validate([
                 'version' => ['required', 'integer', 'min:1'],
@@ -224,10 +228,10 @@ final class DesignWorkController
 
     public function outputFile(Request $request, int $design, int $version): Response
     {
-        $current = $this->sessions->current($request);
+        $current = $this->sessions->currentActor($request);
         $task = $this->readable($current, $design);
         $key = ['design_request_id' => $design, 'version' => $version];
-        if ($task->user_id === $current['user']->id) {
+        if ($task->user_id === $current->user->id) {
             abort_unless(DB::table('design_output_reviews')->where($key)->where('decision', 'approve')->exists(), 404);
         }
         $file = DB::table('design_output_files')->where($key)->first();
@@ -241,7 +245,7 @@ final class DesignWorkController
 
     public function outputs(Request $request, int $design): JsonResponse
     {
-        $current = $this->sessions->current($request);
+        $current = $this->sessions->currentActor($request);
         $task = $this->readable($current, $design);
         $outputs = DB::table('design_outputs as outputs')->where('outputs.design_request_id', $design)
             ->leftJoin('design_output_reviews as reviews', fn ($join) => $join->on('reviews.design_request_id', '=', 'outputs.design_request_id')
@@ -250,7 +254,7 @@ final class DesignWorkController
                 ->on('orderer.version', '=', 'outputs.version'))
             ->leftJoin('design_revision_work as revisions', fn ($join) => $join->on('revisions.design_request_id', '=', 'outputs.design_request_id')
                 ->on('revisions.version', '=', 'outputs.version'));
-        if ($current['user']->id === $task->user_id) {
+        if ($current->user->id === $task->user_id) {
             $outputs->where('reviews.decision', 'approve');
         }
 
@@ -269,20 +273,20 @@ final class DesignWorkController
 
     public function timing(Request $request, int $design): JsonResponse
     {
-        $task = $this->readable($this->sessions->current($request), $design);
+        $task = $this->readable($this->sessions->currentActor($request), $design);
         $sessions = DB::table('design_work_sessions')->where('design_request_id', $design)->orderByDesc('id')
             ->paginate(25, ['id', 'designer_id', 'kind', 'started_at', 'ended_at', 'end_reason', 'trigger_design_id', 'revision_id']);
 
         return response()->json($this->fields($task) + ['work_sessions' => $sessions]);
     }
 
-    private function readable(array $current, int $design): object
+    private function readable(PortalActor $current, int $design): object
     {
-        abort_unless($current['state'] === 'completed', 403);
-        if (in_array($current['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true)) {
+        abort_unless($current->state === PortalAccessState::Completed, 403);
+        if (in_array($current->roleValue(), [PortalRole::Admin->value, ...CreativeRoleGroups::CREATIVE_LEADERS], true)) {
             return $this->access->task($design);
         }
-        $row = $this->access->visible($current)->where('requests.id', $design)->first(['requests.*', 'drafts.user_id']);
+        $row = $this->access->visible($current->toSessionArray())->where('requests.id', $design)->first(['requests.*', 'drafts.user_id']);
         abort_if($row === null, 404);
 
         return $row;
