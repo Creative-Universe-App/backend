@@ -159,3 +159,4 @@ tests/Feature/Portal/Support/SupportTicketTest.php
 tests/Integration/MySql/WorkflowContentionTest.php
 tests/Support/InteractsWithDevelopmentPortal.php
 docs/domains.md
+docs/recipes.md
