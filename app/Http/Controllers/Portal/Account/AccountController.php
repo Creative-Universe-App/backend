@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Portal\Account;
 use App\Http\Responses\ProfilePhotoResponse;
 use App\Services\Development\AdminIdentity;
 use App\Services\Portal\DeviceSessionRegistry;
-use App\Services\Portal\PortalAccessState;
+use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
-use App\Services\Portal\PortalNameCorrection;
+use App\Services\Portal\PortalProfileChanges;
 use App\Services\Portal\PortalRole;
 use App\Services\Portal\PortalSession;
 use Illuminate\Http\JsonResponse;
@@ -19,83 +19,46 @@ use Illuminate\Validation\ValidationException;
 
 final class AccountController
 {
-    public function __construct(private PortalSession $sessions, private DeviceSessionRegistry $devices, private ProfilePhotoResponse $photos, private PortalNameCorrection $names) {}
+    public function __construct(private PortalSession $sessions, private DeviceSessionRegistry $devices, private ProfilePhotoResponse $photos, private PortalProfileChanges $profileChanges) {}
 
     public function profile(Request $request): JsonResponse
     {
-        $current = $this->fullAccess($this->sessions->currentActor($request));
+        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
 
-        return response()->json($this->profileFields($current));
+        return response()->json($this->profileChanges->profileFields($current));
     }
 
     public function photo(Request $request): Response
     {
-        $current = $this->fullAccess($this->sessions->currentActor($request));
+        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
 
         return $this->photos->forUser($current->user->id);
     }
 
     public function replacePhoto(Request $request): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request): void {
-            $this->fullAccess($current);
-            $file = $request->validate(['photo' => ['required', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp']])['photo'];
-            $bytes = file_get_contents($file->getRealPath());
-            abort_if($bytes === false || $bytes === '', 422);
-            $mime = $file->getMimeType();
-            abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true), 422);
-            DB::table('portal_profile_photos')->updateOrInsert(['user_id' => $current->user->id], [
-                'mime_type' => $mime, 'encoded_contents' => base64_encode($bytes),
-                'content_hash' => hash('sha256', $bytes), 'updated_at' => now(),
-            ]);
-            $this->devices->audit('portal_photo_updated', $current->user->id, $current->provider);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->profileChanges->replacePhoto($actor, fn () => $request->validate(['photo' => ['required', 'file', 'max:5120', 'mimes:jpg,jpeg,png,webp']])['photo']));
 
         return response()->noContent();
     }
 
     public function removePhoto(Request $request): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current): void {
-            $this->fullAccess($current);
-            if (DB::table('portal_profile_photos')->where('user_id', $current->user->id)->delete() > 0) {
-                $this->devices->audit('portal_photo_removed', $current->user->id, $current->provider);
-            }
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->profileChanges->removePhoto($actor));
 
         return response()->noContent();
     }
 
     public function updateProfile(Request $request): JsonResponse
     {
-        $profile = $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request): array {
-            $this->fullAccess($current);
-            $rules = in_array($current->roleValue(), [PortalRole::Member->value, PortalRole::Admin->value], true)
-                ? ['name' => ['required', 'string', 'max:150']]
-                : ['whatsapp_number' => ['required', 'string', 'regex:/^\+[1-9][0-9]{6,14}$/D']];
-            if (array_diff_key($request->all(), $rules) !== []) {
-                throw ValidationException::withMessages(['profile' => 'Send only the fields editable by this account.']);
-            }
-            $data = $request->validate($rules);
-            $user = $current->user->id;
-            $profile = $this->profileFields($current);
-            if ($current->role === PortalRole::Member && isset($data['name']) && ! $this->names->matchesFormatting($profile['name'], $data['name'])) {
-                throw ValidationException::withMessages(['name' => 'The name must match the current profile.']);
-            }
-            if (array_intersect_key($profile, $data) !== $data) {
-                DB::table('users')->where('id', $user)->update($data + ['updated_at' => now()]);
-                $this->devices->audit('portal_profile_updated', $user, $current->provider);
-            }
-
-            return array_replace($profile, $data);
-        });
+        $profile = $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->profileChanges->updateProfile($actor, fn (array $rules) => $this->validateProfile($request, $rules)));
 
         return response()->json($profile);
     }
 
     public function changePassword(Request $request, AdminIdentity $identities): Response
     {
-        $current = $this->fullAccess($this->sessions->currentActor($request));
+        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
         abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
         if (array_diff_key($request->all(), ['current_password' => true, 'new_password' => true]) !== []) {
             throw ValidationException::withMessages(['password' => 'Send only password fields.']);
@@ -117,7 +80,7 @@ final class AccountController
 
     public function resetAdminPassword(Request $request, int $account, AdminIdentity $identities): Response
     {
-        $current = $this->fullAccess($this->sessions->currentActor($request));
+        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
         abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
         $input = $request->validate([
             'new_password' => ['required', 'string'],
@@ -133,7 +96,7 @@ final class AccountController
 
     public function localAdmins(Request $request): JsonResponse
     {
-        $current = $this->fullAccess($this->sessions->currentActor($request));
+        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
         abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
         $input = $request->validate(['q' => ['sometimes', 'required', 'string', 'max:150']]);
         $admins = DB::table('users')->join('auth_identities', 'auth_identities.user_id', '=', 'users.id')
@@ -149,7 +112,7 @@ final class AccountController
 
     public function preferences(Request $request): JsonResponse
     {
-        $current = $this->fullAccess($this->sessions->currentActor($request));
+        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
         $preferences = DB::table('user_preferences')->where('user_id', $current->user->id)->first(['theme', 'language_code']);
 
         return response()->json($preferences ?? ['theme' => 'auto', 'language_code' => 'id']);
@@ -157,7 +120,7 @@ final class AccountController
 
     public function departments(Request $request): JsonResponse
     {
-        $current = $this->fullAccess($this->sessions->currentActor($request));
+        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
         abort_unless($current->role === PortalRole::Member && $current->provider === 'doran', 403);
 
         return response()->json(['departments' => DB::table('departments')->where('is_active', true)
@@ -166,25 +129,17 @@ final class AccountController
 
     public function savePreferences(Request $request): JsonResponse
     {
-        $preferences = $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request): array {
-            $this->fullAccess($current);
-            $preferences = $request->validate([
-                'theme' => ['required', Rule::in(['auto', 'light', 'dark'])],
-                'language_code' => ['sometimes', 'required', Rule::in(['id'])],
-            ]) + ['language_code' => 'id'];
-            DB::table('user_preferences')->upsert([
-                $preferences + ['user_id' => $current->user->id, 'updated_at' => now()],
-            ], ['user_id'], ['theme', 'language_code', 'updated_at']);
-
-            return $preferences;
-        });
+        $preferences = $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->profileChanges->savePreferences($actor, fn () => $request->validate([
+            'theme' => ['required', Rule::in(['auto', 'light', 'dark'])],
+            'language_code' => ['sometimes', 'required', Rule::in(['id'])],
+        ])));
 
         return response()->json($preferences);
     }
 
     public function devices(Request $request): JsonResponse
     {
-        $current = $this->fullAccess($this->sessions->currentActor($request));
+        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
 
         return response()->json(['current_device_id' => $current->device, 'devices' => $this->devices->devices($current->user->id)]);
     }
@@ -192,7 +147,7 @@ final class AccountController
     public function revokeDevice(Request $request, int $device): Response
     {
         $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($device): void {
-            $this->fullAccess($current);
+            PortalAccountAccess::requireCompleted($current);
             abort_if($current->device === $device, 409);
             $user = $current->user->id;
             abort_unless($this->devices->revoke($user, $device) === 1, 404);
@@ -205,7 +160,7 @@ final class AccountController
     public function logoutAll(Request $request): Response
     {
         $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request): void {
-            $this->fullAccess($current);
+            PortalAccountAccess::requireCompleted($current);
             $request->validate(['confirm' => ['required', 'accepted']]);
             $user = $current->user->id;
             $this->devices->revokeAllCredentials($user);
@@ -218,7 +173,7 @@ final class AccountController
 
     public function history(Request $request): JsonResponse
     {
-        $current = $this->fullAccess($this->sessions->currentActor($request));
+        $current = PortalAccountAccess::requireCompleted($this->sessions->currentActor($request));
         $events = DB::table('auth_audit_events')->where('user_id', $current->user->id)
             ->when($request->query('type') === 'sign-in', fn ($query) => $query->where('reason_code', 'signed_in'))
             ->orderByDesc('id')->paginate(25, ['id', 'reason_code', 'provider', 'created_at']);
@@ -226,28 +181,12 @@ final class AccountController
         return response()->json($events);
     }
 
-    private function fullAccess(PortalActor $current): PortalActor
+    private function validateProfile(Request $request, array $rules): array
     {
-        abort_unless($current->state === PortalAccessState::Completed, 403);
+        if (array_diff_key($request->all(), $rules) !== []) {
+            throw ValidationException::withMessages(['profile' => 'Send only the fields editable by this account.']);
+        }
 
-        return $current;
-    }
-
-    private function profileFields(PortalActor $current): array
-    {
-        $id = $current->user->id;
-        $profile = DB::table('users')->leftJoin('departments', 'departments.id', '=', 'users.department_id')
-            ->where('users.id', $id)->first(['users.id', 'users.name', 'users.email', 'users.whatsapp_number',
-                'departments.code as department_code', 'departments.name as department_name']);
-        abort_if($profile === null, 401);
-        $username = DB::table('auth_identities')->where(['user_id' => $id, 'provider' => $current->provider])->value('username');
-
-        return (array) $profile + [
-            'username' => $username, 'role' => $current->roleValue(), 'provider' => $current->provider,
-            'can_change_password' => $current->role === PortalRole::Admin && $current->provider === 'local'
-                && config('app.development_password_change') === true && app(AdminIdentity::class)->canChangePassword($id),
-            'photo_url' => DB::table('portal_profile_photos')->where('user_id', $id)->exists()
-                ? url('/api/portal/account/photo') : null,
-        ];
+        return $request->validate($rules);
     }
 }

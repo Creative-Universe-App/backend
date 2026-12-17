@@ -178,3 +178,4 @@ app/Services/Design/SpecialDesignWork.php
 app/Services/Messages/ConversationChanges.php
 app/Services/Messages/ConversationHistory.php
 app/Services/Support/SupportTicketChanges.php
+app/Services/Portal/PortalProfileChanges.php

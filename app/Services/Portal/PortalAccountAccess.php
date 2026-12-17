@@ -139,4 +139,11 @@ final class PortalAccountAccess
             'reason' => $reason, 'created_at' => now(),
         ]);
     }
+
+    public static function requireCompleted(PortalActor $current): PortalActor
+    {
+        abort_unless($current->state === PortalAccessState::Completed, 403);
+
+        return $current;
+    }
 }
