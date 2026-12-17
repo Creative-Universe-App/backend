@@ -6,6 +6,7 @@ use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Production\ProductionAssignments;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -183,5 +184,47 @@ final class AccountLifecycleChanges
     {
         return $this->access->activeAccounts()->where('user_roles.role', 'manager')
             ->where('users.id', '<>', $account)->pluck('users.id')->all();
+    }
+
+    public function suspendManaged(PortalActor $current, int $account, Closure $validate): void
+    {
+        [$actor, $target] = $this->access->managedAccount($current, $account);
+        $data = $validate();
+        $this->suspend($account, $actor, $target, $data);
+    }
+
+    public function resumeManaged(PortalActor $current, int $account): void
+    {
+        [$actor, $target] = $this->access->managedAccount($current, $account);
+        $this->resume($account, $actor, $target);
+    }
+
+    public function resignManaged(PortalActor $current, int $account): void
+    {
+        [$actor, $target] = $this->access->managedAccount($current, $account);
+        $this->resign($account, $actor, $target);
+    }
+
+    public function reactivateManaged(PortalActor $current, int $account, Closure $validate): void
+    {
+        [$actor, $target, $actorRole] = $this->access->managedAccount($current, $account);
+        abort_unless(! $target->access_enabled && $this->access->restriction($account)?->status === AccountAccessStatus::Resigned->value, 409);
+        $data = $validate();
+        $this->reactivate($account, $actor, $target, $actorRole, $data);
+    }
+
+    public function transferManaged(PortalActor $current, int $account, bool $creativePromotion, Closure $validate): void
+    {
+        [$actor, $target, $actorRole] = $this->access->managedAccount($current, $account, creativePromotion: $creativePromotion);
+        abort_unless($target->access_enabled && $this->access->restriction($account) === null, 409);
+        $data = $validate();
+        $this->transfer($account, $actor, $target, $actorRole, $data);
+    }
+
+    public function transferAsMember(PortalActor $current, Closure $validate): void
+    {
+        abort_unless($current->state === PortalAccessState::Completed && $current->role === PortalRole::Member && $current->provider === 'doran', 403);
+        $data = $validate();
+        $this->transferOwn($current->user->id, $data);
     }
 }

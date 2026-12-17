@@ -146,4 +146,20 @@ final class PortalAccountAccess
 
         return $current;
     }
+
+    public function managedAccount(PortalActor $actor, int $account, bool $creativePromotion = false): array
+    {
+        abort_unless($actor->state === PortalAccessState::Completed && in_array($actor->roleValue(), [PortalRole::Admin->value, ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
+        abort_if($actor->user->id === $account, 403);
+        $target = DB::table('user_roles')->join('users', 'users.id', '=', 'user_roles.user_id')
+            ->join('onboarding_states', 'onboarding_states.user_id', '=', 'users.id')
+            ->where('users.id', $account)->where('onboarding_states.status', PortalAccessState::Completed->value)
+            ->whereExists(DB::table('auth_identities')->whereColumn('auth_identities.user_id', 'users.id')
+                ->where('provider', 'doran')->where('provider_subject', 'like', 'sandbox:%'))
+            ->first(['role', 'access_enabled', 'department_id']);
+        abort_if($target === null, 404);
+        abort_unless($this->canManage($actor->roleValue(), $target->role) || ($creativePromotion && $target->role === PortalRole::Member->value), 403);
+
+        return [$actor->user->id, $target, $actor->roleValue()];
+    }
 }

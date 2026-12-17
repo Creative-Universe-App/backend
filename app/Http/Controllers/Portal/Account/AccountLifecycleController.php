@@ -70,7 +70,7 @@ final class AccountLifecycleController
     public function show(Request $request, int $account): JsonResponse
     {
         $current = $this->sessions->currentActor($request);
-        $this->managedAccount($current, $account);
+        $this->access->managedAccount($current, $account);
         $profile = DB::table('users')->join('user_roles', 'user_roles.user_id', '=', 'users.id')
             ->leftJoin('departments', 'departments.id', '=', 'users.department_id')
             ->join('auth_identities', fn ($join) => $join->on('auth_identities.user_id', '=', 'users.id')
@@ -95,7 +95,7 @@ final class AccountLifecycleController
                 ->whereExists(DB::table('auth_identities')->whereColumn('auth_identities.user_id', 'user_roles.user_id')
                     ->where('provider', 'local')->where('provider_subject', 'like', 'dev-admin:%'))->exists();
         if (! $localAdmin) {
-            $this->managedAccount($current, $account);
+            $this->access->managedAccount($current, $account);
         }
         $administration = DB::table('account_admin_events')->where('user_id', $account)->orderByDesc('id')
             ->paginate(25, ['id', 'actor_id', 'action', 'changes', 'reason', 'created_at'], 'administration_page');
@@ -113,73 +113,49 @@ final class AccountLifecycleController
 
     public function suspend(Request $request, int $account): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
-            [$actor, $target] = $this->managedAccount($current, $account);
-            $data = $request->validate(['reason' => ['required', 'string', 'max:1000'], 'end_date' => ['sometimes', 'required', 'date_format:Y-m-d']]);
-            $this->lifecycle->suspend($account, $actor, $target, $data);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->lifecycle->suspendManaged($actor, $account, fn () => $request->validate(['reason' => ['required', 'string', 'max:1000'], 'end_date' => ['sometimes', 'required', 'date_format:Y-m-d']])));
 
         return response()->noContent();
     }
 
     public function resume(Request $request, int $account): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($account): void {
-            [$actor, $target] = $this->managedAccount($current, $account);
-            $this->lifecycle->resume($account, $actor, $target);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->lifecycle->resumeManaged($actor, $account));
 
         return response()->noContent();
     }
 
     public function resign(Request $request, int $account): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($account): void {
-            [$actor, $target] = $this->managedAccount($current, $account);
-            $this->lifecycle->resign($account, $actor, $target);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->lifecycle->resignManaged($actor, $account));
 
         return response()->noContent();
     }
 
     public function reactivate(Request $request, int $account): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
-            [$actor, $target, $actorRole] = $this->managedAccount($current, $account);
-            abort_unless(! $target->access_enabled && $this->access->restriction($account)?->status === AccountAccessStatus::Resigned->value, 409);
-            $data = $request->validate([
-                'department_code' => ['required', 'string', 'max:50'],
-                'role' => ['required', Rule::in([PortalRole::Member->value, ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
-            ]);
-            $this->lifecycle->reactivate($account, $actor, $target, $actorRole, $data);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->lifecycle->reactivateManaged($actor, $account, fn () => $request->validate([
+            'department_code' => ['required', 'string', 'max:50'],
+            'role' => ['required', Rule::in([PortalRole::Member->value, ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
+        ])));
 
         return response()->noContent();
     }
 
     public function transfer(Request $request, int $account): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
-            [$actor, $target, $actorRole] = $this->managedAccount($current, $account, creativePromotion: $request->input('department_code') === 'creative');
-            abort_unless($target->access_enabled && $this->access->restriction($account) === null, 409);
-            $data = $request->validate([
-                'department_code' => ['required', 'string', 'max:50'],
-                'role' => ['required_if:department_code,creative', Rule::in([PortalRole::Member->value, ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
-                'reason' => ['required', 'string', 'max:1000'],
-            ]);
-            $this->lifecycle->transfer($account, $actor, $target, $actorRole, $data);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->lifecycle->transferManaged($actor, $account, $request->input('department_code') === 'creative', fn () => $request->validate([
+            'department_code' => ['required', 'string', 'max:50'],
+            'role' => ['required_if:department_code,creative', Rule::in([PortalRole::Member->value, ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
+            'reason' => ['required', 'string', 'max:1000'],
+        ])));
 
         return response()->noContent();
     }
 
     public function transferOwn(Request $request): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request): void {
-            abort_unless($current->state === PortalAccessState::Completed && $current->role === PortalRole::Member && $current->provider === 'doran', 403);
-            $data = $request->validate(['department_code' => ['required', 'string', 'max:50']]);
-            $this->lifecycle->transferOwn($current->user->id, $data);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->lifecycle->transferAsMember($actor, fn () => $request->validate(['department_code' => ['required', 'string', 'max:50']])));
 
         return response()->noContent();
     }
@@ -188,7 +164,7 @@ final class AccountLifecycleController
     {
         $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
             abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
-            [$actor, $target] = $this->managedAccount($current, $account);
+            [$actor, $target] = $this->access->managedAccount($current, $account);
             abort_unless($target->role === PortalRole::Member->value && $target->access_enabled && $this->access->restriction($account) === null, 409);
             $request->validate(['granted' => ['required', 'boolean']]);
             $grant = $request->boolean('granted');
@@ -216,7 +192,7 @@ final class AccountLifecycleController
     {
         $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
             abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
-            [$actor, $target] = $this->managedAccount($current, $account);
+            [$actor, $target] = $this->access->managedAccount($current, $account);
             abort_unless($target->role === PortalRole::Member->value && $target->access_enabled && $this->access->restriction($account) === null, 409);
             $data = $request->validate([
                 'name' => ['required', 'string', 'max:150'],
@@ -239,7 +215,7 @@ final class AccountLifecycleController
     {
         $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
             abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
-            [$actor] = $this->managedAccount($current, $account);
+            [$actor] = $this->access->managedAccount($current, $account);
             $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
             $revoked = $this->devices->revokeAllCredentials($account);
             if ($revoked['devices_revoked'] > 0 || $revoked['tokens_revoked'] > 0) {
@@ -248,21 +224,5 @@ final class AccountLifecycleController
         });
 
         return response()->noContent();
-    }
-
-    private function managedAccount(PortalActor $actor, int $account, bool $creativePromotion = false): array
-    {
-        abort_unless($actor->state === PortalAccessState::Completed && in_array($actor->roleValue(), [PortalRole::Admin->value, ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
-        abort_if($actor->user->id === $account, 403);
-        $target = DB::table('user_roles')->join('users', 'users.id', '=', 'user_roles.user_id')
-            ->join('onboarding_states', 'onboarding_states.user_id', '=', 'users.id')
-            ->where('users.id', $account)->where('onboarding_states.status', PortalAccessState::Completed->value)
-            ->whereExists(DB::table('auth_identities')->whereColumn('auth_identities.user_id', 'users.id')
-                ->where('provider', 'doran')->where('provider_subject', 'like', 'sandbox:%'))
-            ->first(['role', 'access_enabled', 'department_id']);
-        abort_if($target === null, 404);
-        abort_unless($this->access->canManage($actor->roleValue(), $target->role) || ($creativePromotion && $target->role === PortalRole::Member->value), 403);
-
-        return [$actor->user->id, $target, $actor->roleValue()];
     }
 }
