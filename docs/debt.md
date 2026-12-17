@@ -57,6 +57,8 @@ Untuk memverifikasi jumlah tabel aktual, boot Laravel pada profil testing dengan
 
 ## Validasi yang dipertahankan pada titik semula
 
+- **BE-02 · Production intake dan ACC brief.** Pembuatan memeriksa hak orderer sebelum validasi bentuk input. Penolakan video untuk manager tetap terjadi setelah validasi bentuk dan sebelum validasi detail. Perubahan brief dan submit memeriksa task terkunci serta kepemilikan sebelum validasi. ACC mengunci task dan memeriksa jenis serta pihak yang menyetujui sebelum validasi versi. [Workflow intake](../app/Services/Production/ProductionIntake.php) · [Tes karakterisasi](../tests/Feature/Portal/ODCS/Production/ProductionIntakeTest.php)
+
 - **BE-02 · Design brief return dan resubmit.** Validasi dipanggil setelah pemeriksaan akses terhadap task dan lock yang sudah ada. Routing melalui FormRequest standar akan mendahului pemeriksaan tersebut. Controller menyediakan callback validasi pada [workflow brief](../app/Services/Design/DesignBriefs.php). Test [DesignWorkflowTest](../tests/Feature/Portal/ODCS/Design/DesignWorkflowTest.php) mencakup otorisasi dan replay.
 
 - **BE-02 · Design target.** Perubahan target manual dan permintaan perubahan tetap memeriksa kepemilikan serta lock sebelum validasi. Keputusan perubahan target tetap memeriksa role sebelum validasi dan mengambil lock task setelah validasi. [Workflow target](../app/Services/Design/ChangeDesignTarget.php)
@@ -96,6 +98,16 @@ Perbandingan dimulai dari commit `6cb6849`, setelah Fase 2. Gunakan `git show 6c
 | AccountLifecycleController | 268 → 120 | 13 → 0 |
 
 Lima query yang tersisa membaca histori event brief, hubungan pengganti, rating, sesi kerja, atau keberadaan store. Operasi tulis berada di service dalam transaksi sesi yang sama. Respons yang semula dibentuk di dalam callback transaksi tetap dibentuk di sana. Tes karakterisasi keputusan urgent membuktikan urutan penolakan role, validasi payload, lalu lookup task.
+
+## Ekstraksi Fase 3b
+
+Baseline `cebd6ac` mencakup 12 controller dengan 84 pemanggilan `DB::` (35 dapat menulis dan satu membuka transaksi), 39 `->validate()`, 138 `abort*`, serta 95 akses indeks aktor dan 42 deklarasi `array $current`. Tabel mencatat controller yang sudah dikerjakan. Hitung setiap kolom dengan perintah di [Ulangi pengukuran](#ulangi-pengukuran) pada path controller. Untuk deklarasi aktor gunakan `rg -o 'array\s+\$current\b' <path> | wc -l`. Telusuri pemakaian builder sampai operasi akhirnya untuk membedakan baca dan tulis.
+
+| Controller | Baris | BE-01 · `DB::table()` / tulis | BE-02 · `->validate()` / `abort*` | BE-04 · akses indeks / deklarasi array |
+| --- | ---: | --- | --- | --- |
+| ProductionRequestController | 236 → 145 | 9 → 2 / 4 → 0 | 5 → 5 / 12 → 0 | 9 → 0 / 7 → 0 |
+
+Dua query tersisa membaca versi brief dan histori ACC setelah service memeriksa visibilitas task. Controller menjalankan validasi lewat callback pada tahap yang sama dan membentuk respons tulis di dalam transaksi sesi.
 
 ## Verifikasi nama route Fase 5
 

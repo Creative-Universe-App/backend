@@ -80,6 +80,7 @@ app/Services/Portal/ProfilePhotoReader.php
 app/Services/Production/ApproveVideoBrief.php
 app/Services/Production/ProductionAgendaChanges.php
 app/Services/Production/ProductionAssignments.php
+app/Services/Production/ProductionIntake.php
 app/Services/Production/ProductionOutputAccess.php
 app/Services/Production/ProductionOutputChanges.php
 app/Services/Production/SubmittedProductionRequests.php

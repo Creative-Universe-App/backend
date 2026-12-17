@@ -13,6 +13,32 @@ class ProductionIntakeTest extends TestCase
 {
     use InteractsWithDevelopmentPortal, RefreshDatabase;
 
+    public function test_intake_checks_role_payload_and_task_in_endpoint_order(): void
+    {
+        $this->setUpPortal();
+        $manager = $this->submitCreative('manager', 'employee-one');
+        $crew = $this->submitCreative('crew', 'employee-two');
+        $this->login('owner', 'employee-three');
+        $this->requestFrom('owner', 'POST', '/api/portal/onboarding', $this->profile('demo-business'))->assertOk();
+        $this->login('admin', 'sample-admin');
+        $this->approve('admin', $manager, 'manager')->assertOk();
+        $this->approve('admin', $crew, 'creative_video')->assertOk();
+
+        $root = '/api/portal/odcs/production/requests';
+        $video = ['key' => (string) Str::uuid(), 'kind' => 'video', 'details' => ['title' => 'Internal video']];
+        $this->requestFrom('crew', 'POST', $root, [])->assertForbidden();
+        $this->requestFrom('manager', 'POST', $root, ['kind' => 'video'])->assertUnprocessable()->assertJsonValidationErrors('key');
+        $this->requestFrom('manager', 'POST', $root, array_replace($video, ['details' => ['duration_seconds' => 0]]))->assertForbidden();
+        $this->requestFrom('owner', 'POST', $root, array_replace($video, ['details' => ['duration_seconds' => 0]]))
+            ->assertUnprocessable()->assertJsonValidationErrors('details.duration_seconds');
+
+        $draft = $this->requestFrom('owner', 'POST', $root, $video)->assertCreated()->json('id');
+        $this->requestFrom('manager', 'PUT', "$root/$draft/brief", [])->assertNotFound();
+        $this->requestFrom('manager', 'POST', "$root/$draft/submit", [])->assertNotFound();
+        $this->requestFrom('manager', 'POST', "$root/$draft/brief-acc", [])->assertNotFound();
+        $this->requestFrom('owner', 'POST', "$root/$draft/brief-acc", [])->assertUnprocessable()->assertJsonValidationErrors('version');
+    }
+
     public function test_internal_video_and_photo_intake_preserve_briefs_and_versioned_video_acc(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-07 08:00:00 Asia/Jakarta'));
