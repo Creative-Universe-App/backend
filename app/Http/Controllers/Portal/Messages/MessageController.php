@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Portal\Messages;
 
+use App\Services\Messages\ConversationChanges;
 use App\Services\Messages\PortalMessageAccess;
 use App\Services\Messages\SendConversationMessage;
 use App\Services\Portal\CreativeRoleGroups;
@@ -22,6 +23,7 @@ final class MessageController
     public function __construct(
         private PortalSession $sessions,
         private PortalMessageAccess $access,
+        private ConversationChanges $changes,
         private PortalAccountAccess $accounts,
         private SendConversationMessage $sendMessage,
     ) {}
@@ -75,25 +77,10 @@ final class MessageController
 
     public function store(Request $request): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request): JsonResponse {
-            $actor = $this->access->actor($current->toSessionArray());
-            abort_if($current->role === PortalRole::Member, 403);
-            $other = (int) $request->validate(['recipient_id' => ['required', 'integer', 'min:1']])['recipient_id'];
-            abort_if($other === $actor, 422);
-            $role = $this->accounts->activeAccounts()->where('users.id', $other)->value('user_roles.role');
-            abort_unless($this->access->writable($current->roleValue(), $role), 403);
-            $pair = ['direct_lower_id' => min($actor, $other), 'direct_higher_id' => max($actor, $other)];
-            $added = DB::table('conversations')->insertOrIgnore($pair + ['type' => 'direct', 'created_at' => now(), 'last_activity_at' => now()]);
-            $conversation = DB::table('conversations')->where($pair)->where('type', 'direct')->value('id');
-            abort_if($conversation === null, 409);
-            if ($added === 1) {
-                DB::table('conversation_members')->insert([
-                    ['conversation_id' => $conversation, 'user_id' => $actor],
-                    ['conversation_id' => $conversation, 'user_id' => $other],
-                ]);
-            }
+        return $this->sessions->transactionAsActor($request, function (PortalActor $actor) use ($request): JsonResponse {
+            [$id, $created] = $this->changes->createDirect($actor, fn () => (int) $request->validate(['recipient_id' => ['required', 'integer', 'min:1']])['recipient_id']);
 
-            return response()->json(['id' => $conversation], $added === 1 ? 201 : 200);
+            return response()->json(['id' => $id], $created ? 201 : 200);
         });
     }
 
@@ -224,34 +211,14 @@ final class MessageController
 
     public function advanceReadCheckpoint(Request $request, int $conversation): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $conversation): void {
-            $actor = $this->access->actor($current->toSessionArray());
-            abort_if($this->access->member($current->toSessionArray(), $conversation) === null, 404);
-            $message = $request->validate(['message_id' => ['required', 'integer', 'min:1']])['message_id'];
-            abort_unless(DB::table('messages')->where(['id' => $message, 'conversation_id' => $conversation])->exists(), 404);
-            DB::table('conversation_members')->where(['conversation_id' => $conversation, 'user_id' => $actor])
-                ->where(fn (Builder $query) => $query->whereNull('last_read_message_id')->orWhere('last_read_message_id', '<', $message))
-                ->update(['last_read_message_id' => $message]);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->changes->advanceReadCheckpoint($actor, $conversation, fn () => $request->validate(['message_id' => ['required', 'integer', 'min:1']])['message_id']));
 
         return response()->noContent();
     }
 
     public function preferences(Request $request, int $conversation): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $conversation): void {
-            $actor = $this->access->actor($current->toSessionArray());
-            abort_if($this->access->member($current->toSessionArray(), $conversation) === null, 404);
-            $input = $request->validate(['archived' => ['sometimes', 'required', 'boolean'], 'muted' => ['sometimes', 'required', 'boolean']]);
-            if ($input === []) {
-                throw ValidationException::withMessages(['preferences' => 'Choose at least one conversation preference.']);
-            }
-            $changes = [];
-            foreach ($input as $field => $value) {
-                $changes[$field.'_at'] = $value ? now() : null;
-            }
-            DB::table('conversation_members')->where(['conversation_id' => $conversation, 'user_id' => $actor])->update($changes);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->changes->updatePreferences($actor, $conversation, fn () => $request->validate(['archived' => ['sometimes', 'required', 'boolean'], 'muted' => ['sometimes', 'required', 'boolean']])));
 
         return response()->noContent();
     }
