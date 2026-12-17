@@ -139,6 +139,16 @@ class DesignWorkflowTest extends TestCase
         $this->requestFrom('designer', 'POST', "$task/start")->assertOk();
     }
 
+    public function test_urgent_decision_checks_role_then_payload_then_task(): void
+    {
+        $this->setUpDesignReviewTeam();
+        $url = '/api/portal/odcs/design/requests/999/urgent/decision';
+
+        $this->requestFrom('owner', 'POST', $url, [])->assertForbidden();
+        $this->requestFrom('spv', 'POST', $url, [])->assertUnprocessable()->assertJsonValidationErrors(['decision', 'reason']);
+        $this->requestFrom('spv', 'POST', $url, ['decision' => 'reject', 'reason' => 'Synthetic urgency'])->assertNotFound();
+    }
+
     public function test_design_reassignment_preserves_snapshot_and_revokes_previous_participant(): void
     {
         $designer = $this->setUpDesignReviewTeam();
