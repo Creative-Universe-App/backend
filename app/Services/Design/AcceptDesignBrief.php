@@ -4,6 +4,8 @@ namespace App\Services\Design;
 
 use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Portal\PortalAccountAccess;
+use App\Services\Portal\PortalActor;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 final class AcceptDesignBrief
@@ -13,6 +15,7 @@ final class AcceptDesignBrief
         private PortalDesignPlanning $planning,
         private PortalDesignBriefs $briefs,
         private PortalNotificationStore $notifications,
+        private PortalDesignRequestAccess $access,
     ) {}
 
     public function accept(int $design, object $row, int $expected): bool
@@ -43,5 +46,15 @@ final class AcceptDesignBrief
         $this->notifications->designEvent($design, $row->brief_version, PortalNotificationStore::DESIGN_BRIEF_ACCEPTED, $row->user_id);
 
         return true;
+    }
+
+    public function acceptAssigned(PortalActor $current, int $design, Closure $validate): object
+    {
+        $this->planning->lockDesigner($current->user->id);
+        $row = $this->access->assigned($current, $design, lock: true);
+        $expected = $validate();
+        $accepted = $this->accept($design, $row, (int) $expected);
+
+        return $accepted ? $this->access->find($design) : $row;
     }
 }

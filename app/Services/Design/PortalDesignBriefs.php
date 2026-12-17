@@ -119,4 +119,44 @@ final class PortalDesignBriefs
 
         return $this->access->find($design);
     }
+
+    public function estimate(PortalActor $current, int $draft): array
+    {
+        $owner = $this->access->owner($current);
+        $row = $this->draft($draft, $owner);
+        abort_if(DB::table('design_requests')->where('draft_id', $draft)->exists(), 409);
+        $plan = $this->plan($row, $owner);
+        $earliest = $plan['earliest_date'];
+
+        return [
+            'earliest_date' => $earliest,
+            'manual_feasible' => $row->requested_date === null ? null : $earliest !== null && $row->requested_date >= $earliest,
+        ];
+    }
+
+    public function submit(PortalActor $current, int $draft, Closure $validate): array
+    {
+        $owner = $this->access->owner($current);
+        $row = $this->draft($draft, $owner);
+        $revision = $validate();
+        abort_unless($row->revision === $revision, 409);
+        $existing = DB::table('design_requests')->where('draft_id', $draft)->value('id');
+        if ($existing !== null) {
+            return [$this->access->find($existing), false];
+        }
+        abort_if(DB::table('design_handoffs as handoffs')->join('design_requests as tasks', 'tasks.id', '=', 'handoffs.design_request_id')
+            ->join('design_request_drafts as owners', 'owners.id', '=', 'tasks.draft_id')->where('owners.user_id', $owner)
+            ->whereNotNull('handoffs.confirmed_at')->whereNull('handoffs.stars')->exists(), 409, 'Rate the completed Design task before submitting a new request.');
+        $id = $this->newRequest($row, $owner);
+
+        return [$this->access->find($id), true];
+    }
+
+    private function draft(int $id, int $owner): object
+    {
+        $draft = DB::table('design_request_drafts')->where('user_id', $owner)->find($id);
+        abort_if($draft === null, 404);
+
+        return $draft;
+    }
 }

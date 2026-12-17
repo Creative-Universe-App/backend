@@ -6,6 +6,7 @@ use App\Services\Portal\PortalAccessState;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
 use App\Services\Portal\PortalRole;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -108,5 +109,36 @@ final class PortalDesignRequestAccess
         abort_unless($current->state === PortalAccessState::Completed && $this->accounts->canOrderOdcs($current->roleValue()), 403);
 
         return $current->user->id;
+    }
+
+    public function replacementLinks(int $design): array
+    {
+        $links = DB::table('design_replacement_proposals')->where('status', 'approved');
+
+        return [
+            'replaces_design_id' => (clone $links)->where('replacement_design_id', $design)->value('original_design_id'),
+            'replacement_design_id' => $links->where('original_design_id', $design)->value('replacement_design_id'),
+        ];
+    }
+
+    public function paginateVisible(PortalActor $actor, ?string $status): LengthAwarePaginator
+    {
+        return $this->withBrief($this->visible($actor))
+            ->when($status !== null, fn (Builder $query) => $query->where('requests.status', $status))
+            ->orderByDesc('requests.id')->paginate(25, ['requests.id', 'requests.status', 'requests.designer_id', 'briefs.title', 'requests.target_date']);
+    }
+
+    public function briefHistory(PortalActor $actor, int $design): LengthAwarePaginator
+    {
+        $this->find($design, $this->visible($actor));
+        $versions = DB::table('design_request_briefs')->where('design_request_id', $design)->orderByDesc('version')
+            ->paginate(25, ['version', 'title', 'brief', 'reference_links', 'author_id', 'created_at'])
+            ->through(function (object $version): object {
+                $version->reference_links = json_decode($version->reference_links ?? '[]', true, flags: JSON_THROW_ON_ERROR);
+
+                return $version;
+            });
+
+        return $versions;
     }
 }
