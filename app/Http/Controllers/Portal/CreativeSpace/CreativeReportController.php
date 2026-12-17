@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Portal\CreativeSpace;
 
 use App\Services\CreativeSpace\CreativeReportPdf;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
@@ -19,16 +20,16 @@ final class CreativeReportController
     {
         $current = $this->sessions->current($request);
         $staff = in_array($current['role'], ['manager', 'admin'], true);
-        $creative = in_array($current['role'], [...PortalSession::CREATIVE_AGENTS, 'spv'], true);
+        $creative = in_array($current['role'], [...CreativeRoleGroups::CREATIVE_AGENTS, 'spv'], true);
         $own = $creative && $member === $current['user']->id;
-        $peer = in_array($current['role'], PortalSession::CREATIVE_AGENTS, true) && ! $own;
+        $peer = in_array($current['role'], CreativeRoleGroups::CREATIVE_AGENTS, true) && ! $own;
         abort_unless($current['state'] === 'completed' && ($staff || $own || $peer), 403);
         if ($peer) {
-            abort_unless($this->accounts->activeAccounts()->where('users.id', $member)->whereIn('user_roles.role', PortalSession::CREATIVE_AGENTS)->exists(), 403);
+            abort_unless($this->accounts->activeAccounts()->where('users.id', $member)->whereIn('user_roles.role', CreativeRoleGroups::CREATIVE_AGENTS)->exists(), 403);
         }
         $report = $this->snapshot($request, $member, $period, $staff);
         if ($peer) {
-            abort_if(array_diff(array_column($report['ranges'], 'role'), PortalSession::CREATIVE_AGENTS) !== [], 403);
+            abort_if(array_diff(array_column($report['ranges'], 'role'), CreativeRoleGroups::CREATIVE_AGENTS) !== [], 403);
         }
 
         return response()->json(['version' => $report['version'], 'total' => $report['total']])->header('Cache-Control', 'private, no-store');
@@ -51,7 +52,7 @@ final class CreativeReportController
     {
         $current = $this->sessions->current($request);
         $staff = in_array($current['role'], ['manager', 'admin'], true);
-        $own = $member === $current['user']->id && in_array($current['role'], [...PortalSession::CREATIVE_AGENTS, 'spv'], true);
+        $own = $member === $current['user']->id && in_array($current['role'], [...CreativeRoleGroups::CREATIVE_AGENTS, 'spv'], true);
         abort_unless($current['state'] === 'completed' && ($staff || $own || $current['role'] === 'spv'), 403);
         $report = $this->snapshot($request, $member, $period, $staff || ($current['role'] === 'spv' && ! $own));
         if (! $own && ! $staff) {

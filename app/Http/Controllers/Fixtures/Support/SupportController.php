@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\Fixtures\Support;
 
 use App\Services\Fixtures\PortalPrincipal;
+use App\Services\Fixtures\Support\ClaimFixtureSupportTicket;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 final class SupportController
 {
-    public function __construct(private PortalPrincipal $principal) {}
+    public function __construct(private PortalPrincipal $principal, private ClaimFixtureSupportTicket $claimTicket) {}
 
     public function guides(Request $request): JsonResponse
     {
@@ -87,23 +88,8 @@ final class SupportController
     {
         return DB::transaction(function () use ($request, $ticket): JsonResponse {
             $actor = $this->staff($request);
-            $row = $this->ticket($ticket);
-            abort_if($row->reporter_user_id === $actor, 403);
-            if ($row->assignee_user_id === $actor && $row->status !== 'resolved') {
-                return $this->json(['status' => $row->status, 'conversation_id' => $row->conversation_id]);
-            }
-            $changed = DB::table('fixture_support_tickets')->where('id', $ticket)->where('status', 'open')
-                ->whereNull('assignee_user_id')->update(['status' => 'in_progress', 'assignee_user_id' => $actor, 'updated_at' => now()]);
-            abort_unless($changed === 1, 409);
-            $chat = DB::table('fixture_conversations')->insertGetId([]);
-            DB::table('fixture_conversation_members')->insert([
-                ['conversation_id' => $chat, 'user_id' => $row->reporter_user_id],
-                ['conversation_id' => $chat, 'user_id' => $actor],
-            ]);
-            DB::table('fixture_support_tickets')->where('id', $ticket)->update(['conversation_id' => $chat]);
-            $this->record($ticket, $actor, 'in_progress');
 
-            return $this->json(['status' => 'in_progress', 'conversation_id' => $chat]);
+            return $this->json($this->claimTicket->claim($ticket, $actor));
         }, 3);
     }
 

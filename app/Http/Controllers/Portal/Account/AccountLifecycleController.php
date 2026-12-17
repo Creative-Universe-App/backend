@@ -2,35 +2,33 @@
 
 namespace App\Http\Controllers\Portal\Account;
 
-use App\Services\Design\PortalDesignRequestAccess;
-use App\Services\Notifications\PortalNotificationStore;
+use App\Services\Portal\AccountLifecycleChanges;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\DeviceSessionRegistry;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 final class AccountLifecycleController
 {
-    public function __construct(private PortalSession $sessions, private PortalAccountAccess $access, private DeviceSessionRegistry $devices, private PortalNotificationStore $notifications) {}
+    public function __construct(private PortalSession $sessions, private PortalAccountAccess $access, private DeviceSessionRegistry $devices, private AccountLifecycleChanges $lifecycle) {}
 
     public function index(Request $request): JsonResponse
     {
         $current = $this->sessions->current($request);
-        abort_unless($current['state'] === 'completed' && in_array($current['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true), 403);
+        abort_unless($current['state'] === 'completed' && in_array($current['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
         $input = $request->validate([
             'q' => ['sometimes', 'required', 'string', 'max:150'],
-            'role' => ['sometimes', 'required', Rule::in(['member', ...PortalSession::CREATIVE_LEADERS, ...PortalSession::CREATIVE_AGENTS])],
+            'role' => ['sometimes', 'required', Rule::in(['member', ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
             'department_code' => ['sometimes', 'required', 'string', 'max:50'],
             'access_status' => ['sometimes', 'required', Rule::in(['active', 'suspended', 'resigned'])],
         ]);
-        $roles = array_values(array_filter(['member', ...PortalSession::CREATIVE_LEADERS, ...PortalSession::CREATIVE_AGENTS],
+        $roles = array_values(array_filter(['member', ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS],
             fn (string $role) => $this->access->canManage($current['role'], $role)));
         $accounts = DB::table('users')->join('user_roles', 'user_roles.user_id', '=', 'users.id')
             ->join('onboarding_states', 'onboarding_states.user_id', '=', 'users.id')
@@ -114,25 +112,7 @@ final class AccountLifecycleController
         $this->sessions->transaction($request, function (array $current) use ($request, $account): void {
             [$actor, $target] = $this->managedAccount($current, $account);
             $data = $request->validate(['reason' => ['required', 'string', 'max:1000'], 'end_date' => ['sometimes', 'required', 'date_format:Y-m-d']]);
-            $resume = isset($data['end_date'])
-                ? CarbonImmutable::createFromFormat('!Y-m-d', $data['end_date'], 'Asia/Jakarta')->setHour(8)->utc()
-                : null;
-            if ($resume !== null && $resume->lessThanOrEqualTo(now())) {
-                throw ValidationException::withMessages(['end_date' => 'Choose a future suspension end.']);
-            }
-            $existing = $this->access->restriction($account);
-            $resumesAt = $resume?->toDateTimeString();
-            if ($existing !== null) {
-                abort_unless($existing->status === 'suspended' && $existing->reason === $data['reason'] && $existing->resumes_at === $resumesAt, 409);
-
-                return;
-            }
-            abort_unless($target->access_enabled, 409);
-            DB::table('portal_account_restrictions')->insert([
-                'user_id' => $account, 'status' => 'suspended', 'reason' => $data['reason'], 'resumes_at' => $resumesAt,
-            ]);
-            $this->devices->revokeAllCredentials($account);
-            $this->access->auditAccess($account, $actor, 'active', 'suspended', $data['reason']);
+            $this->lifecycle->suspend($account, $actor, $target, $data);
         });
 
         return response()->noContent();
@@ -142,14 +122,7 @@ final class AccountLifecycleController
     {
         $this->sessions->transaction($request, function (array $current) use ($account): void {
             [$actor, $target] = $this->managedAccount($current, $account);
-            abort_unless($target->access_enabled, 409);
-            $existing = $this->access->restriction($account);
-            if ($existing === null) {
-                return;
-            }
-            abort_unless($existing->status === 'suspended', 409);
-            $this->access->restrictions($account)->delete();
-            $this->access->auditAccess($account, $actor, 'suspended', 'active');
+            $this->lifecycle->resume($account, $actor, $target);
         });
 
         return response()->noContent();
@@ -159,24 +132,7 @@ final class AccountLifecycleController
     {
         $this->sessions->transaction($request, function (array $current) use ($account): void {
             [$actor, $target] = $this->managedAccount($current, $account);
-            abort_if($target->role === 'member', 403);
-            if ($this->access->restriction($account)?->status === 'resigned') {
-                return;
-            }
-            abort_unless($target->access_enabled && $this->endMembership($account, $target->role) === 1, 409);
-            DB::table('portal_account_restrictions')->updateOrInsert(['user_id' => $account], ['status' => 'resigned', 'reason' => null, 'resumes_at' => null]);
-            DB::table('user_roles')->where('user_id', $account)->update(['access_enabled' => false]);
-            DB::table('onboarding_states')->where('user_id', $account)->increment('session_generation');
-            $this->devices->revokeAllCredentials($account);
-            $transition = $this->access->auditAdministration($account, $actor, 'resigned', [
-                'previous_role' => $target->role, 'previous_department_id' => $target->department_id,
-            ]);
-            if (in_array($target->role, PortalDesignRequestAccess::DESIGNER_ROLES, true)) {
-                $this->notifications->designAssignmentReview($account, $transition);
-            }
-            if (in_array($target->role, ['creative_video', 'creative_video_analyst', 'content_creator'], true)) {
-                $this->notifications->productionAssignmentReview($account, $transition);
-            }
+            $this->lifecycle->resign($account, $actor, $target);
         });
 
         return response()->noContent();
@@ -189,22 +145,9 @@ final class AccountLifecycleController
             abort_unless(! $target->access_enabled && $this->access->restriction($account)?->status === 'resigned', 409);
             $data = $request->validate([
                 'department_code' => ['required', 'string', 'max:50'],
-                'role' => ['required', Rule::in(['member', ...PortalSession::CREATIVE_LEADERS, ...PortalSession::CREATIVE_AGENTS])],
+                'role' => ['required', Rule::in(['member', ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
             ]);
-            $role = $data['role'];
-            $department = $this->department($data['department_code'], $role);
-            abort_unless($role === 'member' || in_array($role, $this->access->assignableCreativeRoles($actorRole), true), 403);
-            $this->assertSlotAvailable($role, $account);
-            DB::table('users')->where('id', $account)->update(['department_id' => $department->id, 'updated_at' => now()]);
-            DB::table('user_roles')->where('user_id', $account)->update(['role' => $role, 'access_enabled' => true]);
-            if ($role !== 'member') {
-                DB::table('creative_memberships')->insert(['user_id' => $account, 'role' => $role, 'started_at' => now()]);
-            }
-            $this->access->restrictions($account)->delete();
-            $this->access->auditAdministration($account, $actor, 'reactivated', [
-                'previous_role' => $target->role, 'role' => $role,
-                'previous_department_id' => $target->department_id, 'department_id' => $department->id,
-            ]);
+            $this->lifecycle->reactivate($account, $actor, $target, $actorRole, $data);
         });
 
         return response()->noContent();
@@ -217,25 +160,10 @@ final class AccountLifecycleController
             abort_unless($target->access_enabled && $this->access->restriction($account) === null, 409);
             $data = $request->validate([
                 'department_code' => ['required', 'string', 'max:50'],
-                'role' => ['required_if:department_code,creative', Rule::in(['member', ...PortalSession::CREATIVE_LEADERS, ...PortalSession::CREATIVE_AGENTS])],
+                'role' => ['required_if:department_code,creative', Rule::in(['member', ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS])],
                 'reason' => ['required', 'string', 'max:1000'],
             ]);
-            $role = $data['role'] ?? 'member';
-            $department = $this->department($data['department_code'], $role);
-            if ((int) $target->department_id === (int) $department->id && $target->role === $role) {
-                return;
-            }
-            if ($role !== 'member') {
-                abort_unless(in_array($role, $this->access->assignableCreativeRoles($actorRole), true), 403);
-                $this->assertSlotAvailable($role, $account);
-                if ($target->role !== 'member') {
-                    abort_unless($this->endMembership($account, $target->role) === 1, 409);
-                }
-                DB::table('creative_memberships')->insert(['user_id' => $account, 'role' => $role, 'started_at' => now()]);
-            } elseif ($target->role !== 'member') {
-                abort_unless($this->endMembership($account, $target->role) === 1, 409);
-            }
-            $this->recordTransfer($account, $actor, $target->department_id, $target->role, $department->id, $role, $data['reason']);
+            $this->lifecycle->transfer($account, $actor, $target, $actorRole, $data);
         });
 
         return response()->noContent();
@@ -246,12 +174,7 @@ final class AccountLifecycleController
         $this->sessions->transaction($request, function (array $current) use ($request): void {
             abort_unless($current['state'] === 'completed' && $current['role'] === 'member' && $current['provider'] === 'doran', 403);
             $data = $request->validate(['department_code' => ['required', 'string', 'max:50']]);
-            $department = $this->department($data['department_code'], 'member');
-            $user = $current['user']->id;
-            $previous = DB::table('users')->where('id', $user)->value('department_id');
-            if ((int) $previous !== (int) $department->id) {
-                $this->recordTransfer($user, $user, $previous, 'member', $department->id, 'member', null);
-            }
+            $this->lifecycle->transferOwn($current['user']->id, $data);
         });
 
         return response()->noContent();
@@ -325,7 +248,7 @@ final class AccountLifecycleController
 
     private function managedAccount(array $actor, int $account, bool $creativePromotion = false): array
     {
-        abort_unless($actor['state'] === 'completed' && in_array($actor['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true), 403);
+        abort_unless($actor['state'] === 'completed' && in_array($actor['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
         abort_if($actor['user']->id === $account, 403);
         $target = DB::table('user_roles')->join('users', 'users.id', '=', 'user_roles.user_id')
             ->join('onboarding_states', 'onboarding_states.user_id', '=', 'users.id')
@@ -337,45 +260,5 @@ final class AccountLifecycleController
         abort_unless($this->access->canManage($actor['role'], $target->role) || ($creativePromotion && $target->role === 'member'), 403);
 
         return [$actor['user']->id, $target, $actor['role']];
-    }
-
-    private function department(string $code, string $role): object
-    {
-        $department = DB::table('departments')->where(['code' => $code, 'is_active' => true])->first(['id', 'code']);
-        if ($department === null || ($department->code === 'creative') !== ($role !== 'member')) {
-            throw ValidationException::withMessages(['department_code' => 'Select an active department compatible with the selected role.']);
-        }
-
-        return $department;
-    }
-
-    private function assertSlotAvailable(string $role, int $account): void
-    {
-        abort_if(in_array($role, PortalSession::CREATIVE_LEADERS, true)
-            && DB::table('user_roles')->where('role', $role)->where('user_id', '!=', $account)->exists(), 409);
-    }
-
-    private function recordTransfer(int $account, int $actor, int $fromDepartment, string $fromRole, int $toDepartment, string $toRole, ?string $reason): void
-    {
-        DB::table('users')->where('id', $account)->update(['department_id' => $toDepartment, 'updated_at' => now()]);
-        DB::table('user_roles')->where('user_id', $account)->update(['role' => $toRole]);
-        $ended = $toRole !== 'member' ? $this->access->activeHrdGrant($account)->update(['ended_at' => now()]) : 0;
-        $transition = $this->access->auditAdministration($account, $actor, 'department_transferred', [
-            'previous_department_id' => $fromDepartment, 'department_id' => $toDepartment,
-            'previous_role' => $fromRole, 'role' => $toRole,
-            'expired_assessment_hrd_grants' => $ended,
-        ], $reason);
-        if (in_array($fromRole, PortalDesignRequestAccess::DESIGNER_ROLES, true) && ! in_array($toRole, PortalDesignRequestAccess::DESIGNER_ROLES, true)) {
-            $this->notifications->designAssignmentReview($account, $transition);
-        }
-        if ($fromRole !== $toRole && in_array($fromRole, ['creative_video', 'creative_video_analyst', 'content_creator'], true)) {
-            $this->notifications->productionAssignmentReview($account, $transition);
-        }
-    }
-
-    private function endMembership(int $account, string $role): int
-    {
-        return DB::table('creative_memberships')->where(['user_id' => $account, 'role' => $role])
-            ->whereNull('ended_at')->update(['ended_at' => now()]);
     }
 }

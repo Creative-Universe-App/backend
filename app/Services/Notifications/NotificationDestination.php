@@ -4,9 +4,10 @@ namespace App\Services\Notifications;
 
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Messages\PortalMessageAccess;
-use App\Services\Portal\PortalSession;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Retail\RetailKvAccess;
 use App\Services\Support\LoginTicketAccess;
+use App\Services\Support\SupportTicketAccess;
 use Illuminate\Support\Facades\DB;
 
 final class NotificationDestination
@@ -17,6 +18,7 @@ final class NotificationDestination
         private PortalMessageAccess $messages,
         private PortalDesignRequestAccess $design,
         private RetailKvAccess $retail,
+        private SupportTicketAccess $supportTickets,
     ) {}
 
     public function forNotification(array $current, int $notification): ?string
@@ -31,7 +33,7 @@ final class NotificationDestination
     public function forItem(array $current, object $item): ?string
     {
         return match ($item->type) {
-            PortalNotificationStore::APPLICATION_SUBMITTED => in_array($current['role'], PortalSession::CREATIVE_LEADERS, true)
+            PortalNotificationStore::APPLICATION_SUBMITTED => in_array($current['role'], CreativeRoleGroups::CREATIVE_LEADERS, true)
                 ? route('portal.creative-approvals', absolute: false) : null,
             PortalNotificationStore::APPLICATION_APPROVED => (string) $current['user']->id === $item->target
                 ? route('portal.home', absolute: false) : null,
@@ -52,9 +54,7 @@ final class NotificationDestination
                 ? route('portal.design.requests.show', ['design' => $item->target], false) : null,
             PortalNotificationStore::RETAIL_KV_UPDATED => $this->retail->canView($current, (int) $item->target)
                 ? route('portal.retail.tasks.show', ['task' => $item->target], false) : null,
-            PortalNotificationStore::SUPPORT_UPDATED => DB::table('support_tickets')->where('id', $item->target)
-                ->where(fn ($query) => $query->where('reporter_user_id', $current['user']->id)
-                    ->when(in_array($current['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true), fn ($query) => $query->orWhereNotNull('id')))->exists()
+            PortalNotificationStore::SUPPORT_UPDATED => $this->supportTickets->visibleTo($current, $item->target)
                 ? '/api/portal/support/tickets/'.$item->target : null,
             default => null,
         };

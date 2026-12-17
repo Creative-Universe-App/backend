@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Portal\Account;
 
+use App\Http\Responses\ProfilePhotoResponse;
 use App\Services\Development\AdminIdentity;
 use App\Services\Portal\DeviceSessionRegistry;
 use App\Services\Portal\PortalNameCorrection;
-use App\Services\Portal\PortalProfilePhoto;
 use App\Services\Portal\PortalSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 
 final class AccountController
 {
-    public function __construct(private PortalSession $sessions, private DeviceSessionRegistry $devices, private PortalProfilePhoto $photos, private PortalNameCorrection $names) {}
+    public function __construct(private PortalSession $sessions, private DeviceSessionRegistry $devices, private ProfilePhotoResponse $photos, private PortalNameCorrection $names) {}
 
     public function profile(Request $request): JsonResponse
     {
@@ -29,7 +29,7 @@ final class AccountController
     {
         $current = $this->fullAccess($this->sessions->current($request));
 
-        return $this->photos->responseFor($current['user']->id);
+        return $this->photos->forUser($current['user']->id);
     }
 
     public function replacePhoto(Request $request): Response

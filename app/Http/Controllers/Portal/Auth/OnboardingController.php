@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Portal\Auth;
 
 use App\Services\Development\DevelopmentProfile;
 use App\Services\Notifications\PortalNotificationStore;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\DeviceSessionRegistry;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalNameCorrection;
@@ -105,7 +106,7 @@ final class OnboardingController
             'users.id as user_id', 'users.name', 'users.whatsapp_number', 'onboarding_states.submitted_at', 'departments.code as department_code',
         ]);
         abort_if($application === null, 404);
-        $occupied = DB::table('user_roles')->whereIn('role', PortalSession::CREATIVE_LEADERS)->pluck('role')->all();
+        $occupied = DB::table('user_roles')->whereIn('role', CreativeRoleGroups::CREATIVE_LEADERS)->pluck('role')->all();
         $choices = array_map(fn (string $role) => ['role' => $role, 'available' => ! in_array($role, $occupied, true)], $this->access->assignableCreativeRoles($reviewer['role']));
 
         return response()->json(['application' => $application, 'roles' => $choices]);
@@ -121,7 +122,7 @@ final class OnboardingController
             abort_unless($this->applications()->where('users.id', $candidate)->exists(), 404);
             $data = $request->validate([
                 'decision' => ['required', Rule::in(['approved', 'rejected'])],
-                'role' => ['required_if:decision,approved', 'prohibited_if:decision,rejected', Rule::in([...PortalSession::CREATIVE_AGENTS, ...PortalSession::CREATIVE_LEADERS])],
+                'role' => ['required_if:decision,approved', 'prohibited_if:decision,rejected', Rule::in([...CreativeRoleGroups::CREATIVE_AGENTS, ...CreativeRoleGroups::CREATIVE_LEADERS])],
             ]);
             if ($data['decision'] === 'rejected') {
                 $this->rejectFirstApplication($candidate);
@@ -130,7 +131,7 @@ final class OnboardingController
             }
             $role = $data['role'];
             abort_unless(in_array($role, $this->access->assignableCreativeRoles($reviewer['role']), true), 403);
-            abort_if(in_array($role, PortalSession::CREATIVE_LEADERS, true) && DB::table('user_roles')->where('role', $role)->exists(), 409);
+            abort_if(in_array($role, CreativeRoleGroups::CREATIVE_LEADERS, true) && DB::table('user_roles')->where('role', $role)->exists(), 409);
             DB::table('user_roles')->insert(['user_id' => $candidate, 'role' => $role, 'access_enabled' => true]);
             DB::table('creative_memberships')->insert(['user_id' => $candidate, 'role' => $role, 'started_at' => now()]);
             $approval->update(['status' => 'approved', 'reviewer_id' => $reviewer['user']->id, 'role' => $role, 'decided_at' => now()]);
@@ -144,7 +145,7 @@ final class OnboardingController
 
     private function reviewer(array $current): array
     {
-        abort_unless($current['state'] === 'completed' && in_array($current['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true), 403);
+        abort_unless($current['state'] === 'completed' && in_array($current['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
 
         return $current;
     }

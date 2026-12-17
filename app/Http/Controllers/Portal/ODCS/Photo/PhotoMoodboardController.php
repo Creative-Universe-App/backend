@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Portal\ODCS\Photo;
 
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
+use App\Services\Production\SubmittedProductionRequests;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,13 +15,13 @@ final class PhotoMoodboardController
 {
     private const CREW = ['creative_video', 'creative_video_analyst', 'content_creator'];
 
-    public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts) {}
+    public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts, private SubmittedProductionRequests $productionRequests) {}
 
     public function assign(Request $request, int $production): Response
     {
         $this->sessions->transaction($request, function (array $current) use ($request, $production): void {
             abort_unless($current['state'] === 'completed' && $current['role'] === 'manager', 403);
-            $task = $this->task($production, lock: true);
+            $task = $this->productionRequests->find($production, 'photo', lock: true);
             abort_unless($task->status === 'photo_pending', 409);
             $assignee = $request->validate(['user_id' => ['required', 'integer', 'min:1']])['user_id'];
             abort_unless($this->accounts->activeAccounts()->where('users.id', $assignee)->whereIn('user_roles.role', self::CREW)->exists(), 422);
@@ -34,7 +35,7 @@ final class PhotoMoodboardController
     {
         $current = $this->sessions->current($request);
         abort_unless($current['state'] === 'completed', 403);
-        $task = $this->task($production);
+        $task = $this->productionRequests->find($production, 'photo');
         abort_unless($current['user']->id === $task->orderer_id || $current['role'] === 'manager' || $this->isAssignee($current, $task), 404);
 
         return response()->json($this->versions($production)->latest('version')->paginate(25, ['version', 'author_id', 'notes', 'decision', 'feedback', 'decided_at', 'created_at']));
@@ -44,7 +45,7 @@ final class PhotoMoodboardController
     {
         return $this->sessions->transaction($request, function (array $current) use ($request, $production): JsonResponse {
             abort_unless($current['state'] === 'completed', 403);
-            $task = $this->task($production, lock: true);
+            $task = $this->productionRequests->find($production, 'photo', lock: true);
             abort_unless($this->isAssignee($current, $task), 403);
             $input = $request->validate(['key' => ['required', 'uuid'], 'notes' => ['required', 'string', 'max:8000']]);
             $versions = $this->versions($production);
@@ -72,7 +73,7 @@ final class PhotoMoodboardController
     {
         return $this->sessions->transaction($request, function (array $current) use ($request, $production, $version): JsonResponse {
             abort_unless($current['state'] === 'completed', 403);
-            $task = $this->task($production, lock: true);
+            $task = $this->productionRequests->find($production, 'photo', lock: true);
             $actor = $current['user']->id;
             abort_unless($task->orderer_id === $actor, 404);
             $input = $request->validate([
@@ -94,15 +95,6 @@ final class PhotoMoodboardController
 
             return response()->json(['version' => $version, 'decision' => $decision]);
         });
-    }
-
-    private function task(int $id, bool $lock = false): object
-    {
-        $task = DB::table('production_requests')->where(['id' => $id, 'kind' => 'photo'])->whereNotNull('submitted_at')
-            ->when($lock, fn (Builder $query) => $query->lockForUpdate())->first();
-        abort_if($task === null, 404);
-
-        return $task;
     }
 
     private function versions(int $production): Builder

@@ -153,6 +153,18 @@ Perbarui petunjuk lokal dan peta route di README ketika entry point atau profil 
 - **API** · Dokumentasikan metode/path, profil, izin dan perbedaan request/response, status/error atau semantik retry yang memengaruhi konsumen. Nyatakan kompatibilitas dan tautkan revisi pasangan saat tipe atau state UI berubah.
 - **Data** · Dokumentasikan invariant, pengaruh migrasi pada data lama, serta cara upgrade, backfill atau pemulihan yang diperlukan operator. Rujuk keputusan bisnis/data dan batas engine yang relevan.
 
+### Workflow dan batas HTTP
+
+Adapter HTTP memvalidasi laporan tiket login dan membentuk respons dari hasil intake. Pembaca foto memverifikasi byte dan hash setelah controller memeriksa akses. Grup role Creative sekarang dimiliki aturan akses, dan proyeksi Home menggunakan query akses milik domain terkait.
+
+Workflow yang menulis beberapa record dipanggil dari transaksi sesi Portal setelah pemeriksaan ulang aktor. Pembuatan percakapan, audit, inbox, dan entri delivery yang terkait tetap berada dalam transaksi operasi. Claim tiket Fixtures memakai workflow tersendiri dan mempertahankan transaksi SQLite. Query ekspor Forms, publikasi snapshot Assessment, serta perubahan cabang dan status KV memiliki batas operasi masing-masing.
+
+Suite utama memakai SQLite. Jalankan pemeriksaan dua koneksi MySQL dengan mengisi `CU_SOC_MYSQL_DATABASE` menggunakan nama database kosong berawalan `cu_soc_test_`. Sediakan kredensial MySQL development melalui konfigurasi `DB_*` yang berlaku dan berikan akses hanya pada database uji tersebut. Tes menjalankan migrasi dan menyimpan data sintetis di database uji, sehingga setiap run memerlukan database kosong.
+
+```sh
+vendor/bin/phpunit --do-not-cache-result tests/Integration/MySql/WorkflowContentionTest.php
+```
+
 ## Target cPanel
 
 Rilis terpadu memakai Laravel sebagai struktur paket dan hasil static export Next.js di `public/`. Document root host mengarah ke direktori `public/` paket yang telah dirakit. Persyaratan runtime, routing, engine, smoke dan restore mengikuti [gerbang cPanel](../docs/feasibility/CPANEL_COMPATIBILITY.md#mandatory-hosting-requirements-dan-checklist-verifikasi) dan [Backend Production Readiness](../docs/feasibility/BACKEND_PRODUCTION_READINESS.md#p0--gerbang-rilis). Bukti SQLite lokal berlaku untuk development dan testing.

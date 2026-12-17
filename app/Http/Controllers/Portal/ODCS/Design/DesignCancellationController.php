@@ -2,31 +2,27 @@
 
 namespace App\Http\Controllers\Portal\ODCS\Design;
 
-use App\Services\Design\PortalDesignBriefs;
+use App\Services\Design\DesignCancellations;
 use App\Services\Design\PortalDesignRequestAccess;
-use App\Services\Design\PortalDesignTimer;
-use App\Services\Notifications\PortalNotificationStore;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 final class DesignCancellationController
 {
     public function __construct(
         private PortalSession $sessions,
+        private DesignCancellations $workflow,
         private PortalDesignRequestAccess $access,
-        private PortalDesignTimer $timer,
-        private PortalDesignBriefs $briefs,
-        private PortalNotificationStore $notifications,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
         $current = $this->sessions->current($request);
         abort_unless($current['state'] === 'completed', 403);
-        $leader = in_array($current['role'], PortalSession::CREATIVE_LEADERS, true);
+        $leader = in_array($current['role'], CreativeRoleGroups::CREATIVE_LEADERS, true);
         $input = $request->validate([
             'design_id' => ['sometimes', 'required', 'integer', 'min:1'],
             'status' => ['sometimes', 'required', 'in:pending,approved,rejected,superseded'],
@@ -59,25 +55,8 @@ final class DesignCancellationController
             $input = $request->validate([
                 'decision' => ['required', 'in:approved,rejected'], 'reason' => ['nullable', 'string', 'max:4000'],
             ]);
-            $actor = $current['user']->id;
-            $reason = $input['reason'] ?? null;
-            $query = DB::table('design_cancellations')->where(['id' => $cancellation, 'design_request_id' => $design, 'source' => 'owner']);
-            $row = (clone $query)->lockForUpdate()->first();
-            abort_if($row === null, 404);
-            if ($row->status !== 'pending') {
-                abort_unless($row->status === $input['decision'] && $row->decided_by === $actor && $row->decision_reason === $reason, 409);
 
-                return response()->json($this->details($row));
-            }
-            $this->requireOpen($task);
-            $query->update(['status' => $input['decision'], 'decided_by' => $actor, 'decision_reason' => $reason, 'decided_at' => now()]);
-            if ($input['decision'] === 'approved') {
-                $this->close($task, $actor, $cancellation, $reason ?? $row->reason);
-            } else {
-                $this->notifications->designEvent($design, $cancellation, PortalNotificationStore::DESIGN_CANCELLATION_REJECTED, $task->user_id);
-            }
-
-            return response()->json($this->details($query->first()));
+            return response()->json($this->details($this->workflow->decide($design, $cancellation, $task, $current, $input)));
         });
     }
 
@@ -92,60 +71,15 @@ final class DesignCancellationController
             $actor = $current['user']->id;
             abort_unless($leader || $task->user_id === $actor, 404);
             $input = $request->validate(['key' => ['required', 'uuid'], 'reason' => ['nullable', 'string', 'max:4000']]);
-            $key = ['design_request_id' => $design, 'action_key' => strtolower($input['key'])];
-            $source = $leader ? 'leader' : 'owner';
-            $reason = $input['reason'] ?? null;
-            $existing = DB::table('design_cancellations')->where($key)->lockForUpdate()->first();
-            if ($existing !== null) {
-                abort_unless($existing->source === $source && $existing->opened_by === $actor && $existing->reason === $reason, 409);
+            [$record, $created] = $this->workflow->open($design, $task, $actor, $leader, $input);
 
-                return response()->json($this->details($existing));
-            }
-            $this->requireOpen($task);
-            abort_if($leader && $task->accepted_at === null, 409);
-            $immediate = $leader || $task->accepted_at === null;
-            if (! $immediate) {
-                abort_if(DB::table('design_cancellations')->where(['design_request_id' => $design, 'status' => 'pending'])
-                    ->lockForUpdate()->value('id') !== null, 409);
-            }
-            $at = now();
-            $id = DB::table('design_cancellations')->insertGetId($key + [
-                'opened_by' => $actor, 'source' => $source, 'reason' => $reason, 'opened_at' => $at,
-                'status' => $immediate ? 'approved' : 'pending', 'decided_at' => $immediate ? $at : null, 'decided_by' => $immediate ? $actor : null,
-            ]);
-            if ($immediate) {
-                $this->close($task, $actor, $id, $reason);
-            }
-
-            return response()->json($this->details(DB::table('design_cancellations')->find($id)), 201);
+            return response()->json($this->details($record), $created ? 201 : 200);
         });
     }
 
     private function requireLeader(array $current): void
     {
-        abort_unless($current['state'] === 'completed' && in_array($current['role'], PortalSession::CREATIVE_LEADERS, true), 403);
-    }
-
-    private function requireOpen(object $task): void
-    {
-        abort_if(in_array($task->status, ['completed', 'cancelled'], true), 409);
-    }
-
-    private function close(object $task, int $actor, int $cancellation, ?string $reason): void
-    {
-        $active = DB::table('design_work_sessions')->where('design_request_id', $task->id)->whereNotNull('active_designer_id')
-            ->lockForUpdate()->value('id');
-        if ($active !== null) {
-            $this->timer->stop($active, 'task_cancelled');
-        }
-        DB::table('design_requests')->where('id', $task->id)->update(['status' => 'cancelled']);
-        DB::table('design_replacement_proposals')->where(['original_design_id' => $task->id, 'status' => 'pending'])
-            ->update(['status' => 'superseded', 'decided_at' => now()]);
-        DB::table('design_cancellations')->where(['design_request_id' => $task->id, 'status' => 'pending'])
-            ->update(['status' => 'superseded', 'decided_at' => now()]);
-        $this->briefs->record($task->id, $task->brief_version, $actor, 'cancelled', $reason);
-        $recipients = array_diff([$task->user_id, $task->designer_id], [$actor]);
-        $this->notifications->designEvent($task->id, $cancellation, PortalNotificationStore::DESIGN_CANCELLED, $recipients);
+        abort_unless($current['state'] === 'completed' && in_array($current['role'], CreativeRoleGroups::CREATIVE_LEADERS, true), 403);
     }
 
     private function details(object $cancellation): array

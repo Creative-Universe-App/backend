@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers\Portal\Support;
 
+use App\Http\Support\LoginTicketSubmission;
 use App\Services\Notifications\PortalNotificationStore;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
 use App\Services\Support\LoginTicketAccess;
-use App\Services\Support\LoginTicketIntake;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,9 +25,9 @@ final class LoginTicketController
         private PortalNotificationStore $notifications,
     ) {}
 
-    public function store(Request $request, LoginTicketIntake $intake): JsonResponse
+    public function store(Request $request, LoginTicketSubmission $submission): JsonResponse
     {
-        return $intake->store($request, 'support_login_tickets');
+        return $submission->store($request, 'support_login_tickets');
     }
 
     public function queue(Request $request): JsonResponse
@@ -118,7 +119,7 @@ final class LoginTicketController
         $assignee = $data['assignee_id'];
         if ($assignee !== $actor) {
             $role = DB::table('user_roles')->where(['user_id' => $assignee, 'access_enabled' => true])->value('role');
-            abort_unless(in_array($role, PortalSession::CREATIVE_LEADERS, true)
+            abort_unless(in_array($role, CreativeRoleGroups::CREATIVE_LEADERS, true)
                 && $this->access->hasCreativeMembership($assignee, $role)
                 && $this->access->restriction($assignee) === null, 422, 'Select an active Creative leader.');
         }

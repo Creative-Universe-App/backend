@@ -3,7 +3,6 @@
 namespace App\Services\Design;
 
 use App\Services\Notifications\PortalNotificationStore;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -43,11 +42,7 @@ final class PortalDesignBriefs
     {
         $earliest = $plan['earliest_date'];
         if ($earliest === null || ($requested !== null && $requested < $earliest)) {
-            throw new HttpResponseException(response()->json([
-                'message' => 'The requested deadline cannot be met.',
-                'errors' => ['requested_date' => ['Choose a feasible deadline.']],
-                'earliest_date' => $earliest,
-            ], 422));
+            throw new InfeasibleDesignDeadlineException($earliest);
         }
 
         return $requested ?? $earliest;

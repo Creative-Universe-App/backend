@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Portal\Support;
 
 use App\Services\Messages\PortalMessageAccess;
 use App\Services\Notifications\PortalNotificationStore;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
+use App\Services\Support\ClaimSupportTicket;
 use App\Services\Support\LoginTicketAccess;
+use App\Services\Support\SupportTicketAssignments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -16,7 +19,7 @@ use Symfony\Component\HttpFoundation\HeaderUtils;
 
 final class SupportController
 {
-    public function __construct(private PortalSession $sessions, private PortalNotificationStore $notifications) {}
+    public function __construct(private PortalSession $sessions, private SupportTicketAssignments $assignments, private ClaimSupportTicket $claimTicket, private PortalNotificationStore $notifications) {}
 
     public function guides(Request $request): JsonResponse
     {
@@ -172,7 +175,7 @@ final class SupportController
 
     private function staff(array $current): bool
     {
-        return in_array($current['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true);
+        return in_array($current['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true);
     }
 
     public function attachment(Request $request, int $ticket): Response
@@ -219,25 +222,9 @@ final class SupportController
     {
         return $this->sessions->transaction($request, function (array $current) use ($ticket): JsonResponse {
             abort_unless($current['state'] === 'completed' && $this->staff($current), 403);
-            $row = DB::table('support_tickets')->where('id', $ticket)->lockForUpdate()->first();
-            abort_if($row === null, 404);
-            $actor = $current['user']->id;
-            abort_if($row->reporter_user_id === $actor, 403);
-            if ($row->assignee_user_id !== null) {
-                abort_unless($row->assignee_user_id === $actor, 409);
+            [$id, $created] = $this->claimTicket->claim($ticket, $current['user']->id);
 
-                return response()->json(['conversation_id' => $row->conversation_id]);
-            }
-            abort_unless($row->status === 'open', 409);
-            $conversation = DB::table('conversations')->insertGetId(['type' => 'support', 'created_at' => now(), 'last_activity_at' => now()]);
-            foreach ([$actor, $row->reporter_user_id] as $user) {
-                DB::table('conversation_members')->insert(['conversation_id' => $conversation, 'user_id' => $user]);
-            }
-            DB::table('support_tickets')->where('id', $ticket)->update(['assignee_user_id' => $actor, 'conversation_id' => $conversation, 'status' => 'processing', 'updated_at' => now()]);
-            $event = DB::table('support_events')->insertGetId(['ticket_id' => $ticket, 'actor_id' => $actor, 'status' => 'processing', 'created_at' => now()]);
-            $this->notifications->supportEvent($ticket, $event, $row->reporter_user_id);
-
-            return response()->json(['conversation_id' => $conversation], 201);
+            return response()->json(['conversation_id' => $id], $created ? 201 : 200);
         });
     }
 
@@ -247,29 +234,8 @@ final class SupportController
             abort_unless($current['state'] === 'completed' && $current['role'] === 'admin', 403);
             $input = $request->validate(['key' => ['required', 'uuid'], 'action' => ['required', Rule::in(['handoff', 'reopen'])],
                 'assignee_id' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:1000'], 'summary' => ['required', 'string', 'max:4000']]);
-            $input['key'] = strtolower($input['key']);
-            $hash = hash('sha256', json_encode($input, JSON_THROW_ON_ERROR));
-            $row = DB::table('support_tickets')->where('id', $ticket)->lockForUpdate()->first();
-            abort_if($row === null, 404);
-            $previous = DB::table('support_events')->where(['ticket_id' => $ticket, 'action_key' => $input['key']])->first();
-            if ($previous !== null) {
-                abort_unless($previous->actor_id === $current['user']->id && $previous->action_kind === $input['action'] && $previous->payload_hash === $hash, 409);
 
-                return response()->json(['conversation_id' => $row->conversation_id]);
-            }
-            abort_unless($row->conversation_id !== null && ($input['action'] === 'reopen' ? $row->status === 'resolved' : in_array($row->status, ['processing', 'waiting'], true)), 409);
-            $assignee = (int) $input['assignee_id'];
-            abort_if($assignee === $row->reporter_user_id, 403);
-            abort_unless(app(PortalAccountAccess::class)->activeAccounts()->where('users.id', $assignee)
-                ->whereIn('user_roles.role', ['admin', ...PortalSession::CREATIVE_LEADERS])->exists(), 422);
-            DB::table('conversation_members')->insertOrIgnore(['conversation_id' => $row->conversation_id, 'user_id' => $assignee]);
-            DB::table('support_tickets')->where('id', $ticket)->update(['status' => 'processing', 'assignee_user_id' => $assignee, 'waiting_after_message_id' => null, 'updated_at' => now()]);
-            $event = DB::table('support_events')->insertGetId(['ticket_id' => $ticket, 'actor_id' => $current['user']->id, 'status' => 'processing',
-                'action_key' => $input['key'], 'action_kind' => $input['action'], 'payload_hash' => $hash,
-                'note' => json_encode(['previous_assignee' => $row->assignee_user_id, 'assignee' => $assignee, 'reason' => $input['reason'], 'summary' => $input['summary']], JSON_THROW_ON_ERROR), 'created_at' => now()]);
-            $this->notifications->supportEvent($ticket, $event, $assignee);
-
-            return response()->json(['conversation_id' => $row->conversation_id]);
+            return response()->json(['conversation_id' => $this->assignments->assign($ticket, $current, $input)]);
         });
     }
 
@@ -281,23 +247,9 @@ final class SupportController
             abort_if($row === null, 404);
             abort_unless($row->assignee_user_id === $current['user']->id, 403);
             $input = $request->validate(['key' => ['required', 'uuid'], 'reason' => ['required', 'string', 'max:1000'], 'summary' => ['required', 'string', 'max:4000']]);
-            $input['key'] = strtolower($input['key']);
-            $hash = hash('sha256', json_encode($input, JSON_THROW_ON_ERROR));
-            $previous = DB::table('support_events')->where(['ticket_id' => $ticket, 'action_key' => $input['key']])->first();
-            if ($previous !== null) {
-                abort_unless($previous->actor_id === $current['user']->id && $previous->action_kind === 'handoff_request' && $previous->payload_hash === $hash, 409);
+            [$id, $created] = $this->assignments->requestHandoff($ticket, $row, $current, $input);
 
-                return response()->json(['id' => $previous->id]);
-            }
-            abort_unless(in_array($row->status, ['processing', 'waiting'], true), 409);
-            $event = DB::table('support_events')->insertGetId(['ticket_id' => $ticket, 'actor_id' => $current['user']->id, 'status' => $row->status,
-                'action_key' => $input['key'], 'action_kind' => 'handoff_request', 'payload_hash' => $hash,
-                'note' => json_encode(['reason' => $input['reason'], 'summary' => $input['summary']], JSON_THROW_ON_ERROR), 'created_at' => now()]);
-            $admins = app(PortalAccountAccess::class)->activeAccounts()->where('user_roles.role', 'admin')
-                ->where('users.id', '<>', $current['user']->id)->pluck('users.id')->all();
-            $this->notifications->supportEvent($ticket, $event, $admins);
-
-            return response()->json(['id' => $event], 201);
+            return response()->json(['id' => $id], $created ? 201 : 200);
         });
     }
 }

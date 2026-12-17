@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Portal\ODCS\Design;
 
+use App\Services\Design\AcceptDesignBrief;
 use App\Services\Design\PortalDesignBriefs;
 use App\Services\Design\PortalDesignPlanning;
 use App\Services\Design\PortalDesignRequestAccess;
@@ -18,6 +19,7 @@ final class DesignRequestController
 {
     public function __construct(
         private PortalSession $sessions,
+        private AcceptDesignBrief $acceptBrief,
         private PortalAccountAccess $accounts,
         private PortalDesignPlanning $planning,
         private PortalDesignRequestAccess $access,
@@ -242,32 +244,9 @@ final class DesignRequestController
             $this->planning->lockDesigner($current['user']->id);
             $row = $this->assigned($current, $design, lock: true);
             $expected = $request->validate(['brief_version' => ['sometimes', 'required', 'integer', 'min:1']])['brief_version'] ?? 1;
-            abort_unless($row->brief_version === (int) $expected, 409);
-            if ($row->accepted_at !== null) {
-                return $this->result($row);
-            }
-            abort_unless($row->status === 'pending' && $this->accounts->activeAccounts()->where('users.id', $row->user_id)->exists(), 409);
-            $plan = $this->planning->estimate($row->designer_id, $row->category_code, $design, reserving: true);
-            $target = $this->briefs->target($plan, $row->requested_date);
-            $conversation = DB::table('conversations')->insertGetId(['type' => 'design', 'created_at' => now(), 'last_activity_at' => now()]);
-            DB::table('conversation_members')->insert([
-                ['conversation_id' => $conversation, 'user_id' => $row->user_id],
-                ['conversation_id' => $conversation, 'user_id' => $row->designer_id],
-            ]);
-            $allocations = [];
-            foreach ($plan['slots'] as $date => $minutes) {
-                $allocations[] = ['design_request_id' => $design, 'work_date' => $date, 'minutes' => $minutes];
-            }
-            DB::table('design_request_allocations')->insert($allocations);
-            DB::table('design_requests')->where('id', $design)->update([
-                'status' => 'queued', 'target_date' => $target, 'accepted_minutes' => $plan['policy']['minutes'],
-                'accepted_quadrant' => $plan['policy']['quadrant'], 'revision_limit' => $plan['policy']['revisions'],
-                'conversation_id' => $conversation, 'accepted_at' => now(),
-            ]);
-            $this->briefs->record($design, $row->brief_version, $row->designer_id, 'accepted');
-            $this->notifications->designEvent($design, $row->brief_version, PortalNotificationStore::DESIGN_BRIEF_ACCEPTED, $row->user_id);
+            $accepted = $this->acceptBrief->accept($design, $row, (int) $expected);
 
-            return $this->result($this->find($design));
+            return $this->result($accepted ? $this->find($design) : $row);
         });
     }
 

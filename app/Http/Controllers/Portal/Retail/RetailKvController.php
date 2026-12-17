@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers\Portal\Retail;
 
-use App\Services\Notifications\PortalNotificationStore;
+use App\Http\Responses\RetailBranchResponse;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
+use App\Services\Retail\RetailBranchChanges;
 use App\Services\Retail\RetailKvAccess;
-use Carbon\CarbonImmutable;
+use App\Services\Retail\RetailKvEvents;
+use App\Services\Retail\RetailKvPerformance;
+use App\Services\Retail\UpdateRetailKvStatus;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,8 +24,10 @@ final class RetailKvController
     public function __construct(
         private PortalSession $sessions,
         private PortalAccountAccess $accounts,
-        private RetailStoreController $stores,
-        private PortalNotificationStore $notifications,
+        private RetailBranchChanges $branches,
+        private RetailKvEvents $events,
+        private RetailKvPerformance $performanceReport,
+        private UpdateRetailKvStatus $statusChanges,
         private RetailKvAccess $access,
     ) {}
 
@@ -77,7 +83,7 @@ final class RetailKvController
             $assigned = DB::table('retail_kv_people')->where(['task_id' => $task, 'user_id' => $actor, 'role' => 'designer'])->exists();
             $canUpload = match ($data['kind']) {
                 'support' => $manager,
-                'proof' => in_array($current['role'], PortalSession::CREATIVE_LEADERS, true),
+                'proof' => in_array($current['role'], CreativeRoleGroups::CREATIVE_LEADERS, true),
                 default => $assigned && $current['role'] === 'creative_designer',
             };
             abort_unless($canUpload, 403);
@@ -107,7 +113,7 @@ final class RetailKvController
                 'name' => $name, 'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
                 'encoded_contents' => base64_encode($bytes), 'content_hash' => $hash, 'created_at' => now(),
             ]);
-            $this->event($task, $actor, 'file_uploaded', ['file_id' => $id, 'kind' => $data['kind'], 'version' => $version]);
+            $this->events->record($task, $actor, 'file_uploaded', ['file_id' => $id, 'kind' => $data['kind'], 'version' => $version]);
 
             return response()->json(['id' => $id, 'version' => $version], 201);
         });
@@ -140,49 +146,8 @@ final class RetailKvController
                 'occurred_at' => ['required_if:status,draft_approved,design_approved,sent', 'date_format:Y-m-d H:i:s'],
                 'note' => ['required_if:status,pending,cancelled', 'nullable', 'string', 'max:1000'],
             ]);
-            $key = strtolower($data['key']);
-            $existing = DB::table('retail_kv_events')->where(['task_id' => $task, 'type' => 'status'])->where('details->key', $key)->lockForUpdate()->first();
-            $payload = ['status' => $data['status'], 'file_id' => isset($data['file_id']) ? (int) $data['file_id'] : null,
-                'occurred_at' => $data['occurred_at'] ?? null, 'note' => $data['note'] ?? null];
-            if ($existing !== null) {
-                $saved = json_decode($existing->details, true, flags: JSON_THROW_ON_ERROR);
-                abort_unless($existing->actor_id === $current['user']->id && $saved['payload'] === $payload, 409);
 
-                return response()->json(['status' => $row->status]);
-            }
-            $allowed = match ($row->status) {
-                'pending' => ['draft_approved', 'cancelled'],
-                'draft_approved' => ['pending', 'designing', 'cancelled'],
-                'designing' => ['design_approved', 'cancelled'],
-                'design_approved' => ['designing', 'design_approved', 'sent', 'cancelled'],
-                default => [],
-            };
-            abort_unless(in_array($payload['status'], $allowed, true), 409);
-            abort_if($row->status === 'design_approved' && $payload['status'] === 'designing' && ! filled($payload['note']), 422);
-            $changes = ['status' => $payload['status'], 'updated_at' => now()];
-            if (in_array($payload['status'], ['draft_approved', 'design_approved', 'sent'], true)) {
-                $kind = $payload['status'] === 'draft_approved' ? 'draft' : 'design';
-                $file = DB::table('retail_kv_files')->where(['task_id' => $task, 'kind' => $kind])->orderByDesc('version')->lockForUpdate()->first();
-                abort_unless($file !== null && $file->id === $payload['file_id'], 409);
-                $bytes = base64_decode($file->encoded_contents, true);
-                abort_unless($bytes !== false && hash_equals($file->content_hash, hash('sha256', $bytes)), 409, 'The reviewed file failed its integrity check.');
-                abort_if($payload['occurred_at'] < $file->created_at || $payload['occurred_at'] > now()->toDateTimeString(), 422);
-                if ($payload['status'] === 'design_approved') {
-                    $changes['approved_file_id'] = $file->id;
-                }
-                if ($payload['status'] === 'sent') {
-                    abort_unless($row->approved_file_id === $file->id, 409);
-                    $approval = DB::table('retail_kv_events')->where(['task_id' => $task, 'type' => 'status'])
-                        ->where('details->payload->status', 'design_approved')->orderByDesc('id')->lockForUpdate()->first();
-                    $approvedAt = $approval === null ? null : json_decode($approval->details, true, flags: JSON_THROW_ON_ERROR)['payload']['occurred_at'];
-                    abort_unless($approvedAt !== null && $payload['occurred_at'] >= $approvedAt, 409);
-                    $changes['sent_at'] = $payload['occurred_at'];
-                }
-            }
-            DB::table('retail_kv_tasks')->where('id', $task)->update($changes);
-            $this->event($task, $current['user']->id, 'status', ['key' => $key, 'from' => $row->status, 'payload' => $payload]);
-
-            return response()->json(['status' => $payload['status']]);
+            return response()->json(['status' => $this->statusChanges->update($task, $row, $current['user']->id, $data)]);
         });
     }
 
@@ -196,7 +161,7 @@ final class RetailKvController
             $data = $request->validate(['deadline' => ['required', 'date_format:Y-m-d'], 'note' => ['required', 'string', 'max:1000']]);
             if ($row->deadline !== $data['deadline']) {
                 DB::table('retail_kv_tasks')->where('id', $task)->update(['deadline' => $data['deadline'], 'updated_at' => now()]);
-                $this->event($task, $current['user']->id, 'deadline_changed', ['previous' => $row->deadline, 'current' => $data['deadline'], 'note' => $data['note']]);
+                $this->events->record($task, $current['user']->id, 'deadline_changed', ['previous' => $row->deadline, 'current' => $data['deadline'], 'note' => $data['note']]);
             }
 
             return response()->json(['deadline' => $data['deadline']]);
@@ -230,66 +195,19 @@ final class RetailKvController
     public function performance(Request $request): JsonResponse
     {
         $current = $this->sessions->current($request);
-        abort_unless($current['state'] === 'completed' && (in_array($current['role'], PortalSession::CREATIVE_LEADERS, true)
+        abort_unless($current['state'] === 'completed' && (in_array($current['role'], CreativeRoleGroups::CREATIVE_LEADERS, true)
             || $this->accounts->activePermission($current['user']->id, self::REPORT_PERMISSION)->exists()), 403);
         $input = $request->validate([
             'from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
             'compare_from' => ['required_with:compare_to', 'date_format:Y-m-d'],
             'compare_to' => ['required_with:compare_from', 'date_format:Y-m-d', 'after_or_equal:compare_from'],
         ]);
-        $report = $this->performancePeriod(['from' => $input['from'], 'to' => $input['to']]);
+        $report = $this->performanceReport->forPeriod(['from' => $input['from'], 'to' => $input['to']]);
         if (isset($input['compare_from'], $input['compare_to'])) {
-            $report['comparison'] = $this->performancePeriod(['from' => $input['compare_from'], 'to' => $input['compare_to']]);
+            $report['comparison'] = $this->performanceReport->forPeriod(['from' => $input['compare_from'], 'to' => $input['compare_to']]);
         }
 
         return response()->json($report);
-    }
-
-    private function performancePeriod(array $period): array
-    {
-        $from = CarbonImmutable::parse($period['from'], 'Asia/Jakarta')->startOfDay()->utc();
-        $until = CarbonImmutable::parse($period['to'], 'Asia/Jakarta')->addDay()->startOfDay()->utc();
-        $tasks = DB::table('retail_kv_tasks')->where('created_at', '>=', $from)->where('created_at', '<', $until)->get();
-        $statuses = $tasks->countBy('status');
-        $totals = ['on_time' => 0, 'sent_late' => 0, 'open_overdue' => 0, 'no_deadline' => 0];
-        $durations = [];
-        $today = CarbonImmutable::now('Asia/Jakarta')->toDateString();
-        foreach ($tasks as $task) {
-            if ($task->status === 'cancelled') {
-                continue;
-            }
-            if ($task->sent_at !== null) {
-                $durations[] = CarbonImmutable::parse($task->created_at)->diffInSeconds(CarbonImmutable::parse($task->sent_at));
-            }
-            if ($task->deadline === null) {
-                $totals['no_deadline']++;
-            } elseif ($task->sent_at !== null) {
-                $sentDate = CarbonImmutable::parse($task->sent_at, 'UTC')->setTimezone('Asia/Jakarta')->toDateString();
-                $totals[$sentDate <= $task->deadline ? 'on_time' : 'sent_late']++;
-            } elseif ($task->deadline < $today) {
-                $totals['open_overdue']++;
-            }
-        }
-        $queue = $tasks->whereNotIn('status', ['sent', 'cancelled'])->groupBy('status')->map(fn ($rows) => $rows->pluck('id')->values());
-        $lastChanges = DB::table('retail_kv_events')->whereIn('task_id', $tasks->pluck('id'))->where('type', 'status')
-            ->orderByDesc('id')->get(['task_id', 'created_at'])->unique('task_id')->keyBy('task_id');
-        $waiting = $tasks->whereNotIn('status', ['sent', 'cancelled'])->groupBy('status')->map(function ($rows) use ($lastChanges): array {
-            $durations = $rows->map(function ($task) use ($lastChanges): float {
-                $started = $lastChanges->get($task->id)?->created_at ?? $task->created_at;
-
-                return max(0, CarbonImmutable::parse($started)->diffInSeconds(now()));
-            });
-
-            return ['task_ids' => $rows->pluck('id')->values(), 'average_wait_seconds' => $durations->avg()];
-        });
-
-        return $totals + [
-            'period' => $period, 'total' => $tasks->count(), 'statuses' => (object) $statuses->all(),
-            'cancelled' => $statuses->get('cancelled', 0),
-            'completion_ratio' => $tasks->isEmpty() ? null : $statuses->get('sent', 0) / $tasks->count(),
-            'average_completion_seconds' => $durations === [] ? null : array_sum($durations) / count($durations),
-            'active_queue' => (object) $queue->all(), 'waiting_by_status' => (object) $waiting->all(),
-        ];
     }
 
     public function store(Request $request): JsonResponse
@@ -327,16 +245,16 @@ final class RetailKvController
             }
             $this->validatePeople($assignees, $cc);
             if (isset($data['branch'])) {
-                $result = $this->stores->createBranch($data['branch'], $actor);
-                if ($result->getStatusCode() === 409) {
-                    return $result;
+                $result = $this->branches->createBranch($data['branch'], $actor);
+                if ($result['branch'] === null) {
+                    return RetailBranchResponse::conflict($result['candidates']);
                 }
-                $values['store_id'] = $result->getData()->id;
+                $values['store_id'] = $result['branch']->id;
             }
             $id = DB::table('retail_kv_tasks')->insertGetId($key + $values + ['fingerprint' => $fingerprint, 'created_at' => now(), 'updated_at' => now()]);
             $this->replacePeople($id, 'designer', $assignees);
             $this->replacePeople($id, 'cc', $cc);
-            $this->event($id, $actor, 'created', $values + ['assignees' => $assignees, 'cc' => $cc]);
+            $this->events->record($id, $actor, 'created', $values + ['assignees' => $assignees, 'cc' => $cc]);
 
             return response()->json(['id' => $id], 201);
         });
@@ -371,7 +289,7 @@ final class RetailKvController
                 }
             }
             if ($changes !== []) {
-                $this->event($task, $actor, 'people_changed', $changes);
+                $this->events->record($task, $actor, 'people_changed', $changes);
             }
 
             return response()->json(['id' => $task]);
@@ -380,7 +298,7 @@ final class RetailKvController
 
     private function leader(array $current): void
     {
-        abort_unless($current['state'] === 'completed' && in_array($current['role'], PortalSession::CREATIVE_LEADERS, true), 403);
+        abort_unless($current['state'] === 'completed' && in_array($current['role'], CreativeRoleGroups::CREATIVE_LEADERS, true), 403);
     }
 
     private function manager(array $current): int
@@ -403,15 +321,5 @@ final class RetailKvController
         foreach ($users as $user) {
             DB::table('retail_kv_people')->insert(['task_id' => $task, 'user_id' => $user, 'role' => $role]);
         }
-    }
-
-    private function event(int $task, int $actor, string $type, array $details): void
-    {
-        $id = DB::table('retail_kv_events')->insertGetId(['task_id' => $task, 'actor_id' => $actor, 'type' => $type, 'details' => json_encode($details, JSON_THROW_ON_ERROR), 'created_at' => now()]);
-        $recipients = DB::table('retail_kv_people')->where('task_id', $task)->where('user_id', '!=', $actor)->distinct()->pluck('user_id')->all();
-        $leaders = $this->accounts->activeAccounts()->whereIn('user_roles.role', PortalSession::CREATIVE_LEADERS)
-            ->where('users.id', '!=', $actor)->pluck('users.id')->all();
-        $recipients = array_merge($recipients, $leaders);
-        $this->notifications->retailEvent($task, $id, $recipients);
     }
 }

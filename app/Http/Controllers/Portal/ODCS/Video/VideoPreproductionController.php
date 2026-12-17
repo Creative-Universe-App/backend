@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Portal\ODCS\Video;
 
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
+use App\Services\Production\SubmittedProductionRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,15 +18,14 @@ final class VideoPreproductionController
         'editor' => ['creative_video'],
     ];
 
-    public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts) {}
+    public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts, private SubmittedProductionRequests $productionRequests) {}
 
     public function assign(Request $request, int $production, string $stage): JsonResponse
     {
         return $this->sessions->transaction($request, function (array $current) use ($request, $production, $stage): JsonResponse {
             abort_unless($current['state'] === 'completed' && $current['role'] === 'manager', 403);
             abort_unless(isset(self::STAGES[$stage]), 404);
-            $task = DB::table('production_requests')->where('id', $production)->where('kind', 'video')->whereNotNull('submitted_at')->lockForUpdate()->first();
-            abort_if($task === null, 404);
+            $task = $this->productionRequests->find($production, 'video', lock: true);
             $input = $request->validate(['version' => ['required', 'integer', 'min:1'], 'user_id' => ['required', 'integer'], 'reason' => ['required', 'string', 'max:1000']]);
             abort_unless($task->status === 'preproduction' && $task->approved_brief_version !== null && $task->brief_version === (int) $input['version'] && $task->approved_brief_version === (int) $input['version'], 409);
             $target = $this->accounts->activeAccounts()->where('users.id', $input['user_id'])->whereIn('user_roles.role', self::STAGES[$stage])->exists();

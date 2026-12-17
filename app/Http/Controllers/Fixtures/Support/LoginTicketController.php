@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Fixtures\Support;
 
+use App\Http\Support\LoginTicketSubmission;
 use App\Services\Fixtures\PortalPrincipal;
-use App\Services\Support\LoginTicketIntake;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,9 +12,9 @@ final class LoginTicketController
 {
     public function __construct(private PortalPrincipal $principal) {}
 
-    public function store(Request $request, LoginTicketIntake $intake): JsonResponse
+    public function store(Request $request, LoginTicketSubmission $submission): JsonResponse
     {
-        return $intake->store($request, 'fixture_support_login_tickets');
+        return $submission->store($request, 'fixture_support_login_tickets');
     }
 
     public function queue(Request $request): JsonResponse

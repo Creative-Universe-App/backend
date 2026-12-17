@@ -25,15 +25,15 @@ final class PortalAccountAccess
 
     public function canOrderOdcs(string $role): bool
     {
-        return in_array($role, ['member', 'admin', ...PortalSession::CREATIVE_LEADERS], true);
+        return in_array($role, ['member', 'admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true);
     }
 
     public function canManage(string $actor, string $target): bool
     {
         return match ($actor) {
-            'admin' => in_array($target, ['member', ...PortalSession::CREATIVE_LEADERS, ...PortalSession::CREATIVE_AGENTS], true),
-            'manager' => in_array($target, ['spv', ...PortalSession::CREATIVE_AGENTS], true),
-            'spv' => in_array($target, PortalSession::CREATIVE_AGENTS, true),
+            'admin' => in_array($target, ['member', ...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS], true),
+            'manager' => in_array($target, ['spv', ...CreativeRoleGroups::CREATIVE_AGENTS], true),
+            'spv' => in_array($target, CreativeRoleGroups::CREATIVE_AGENTS, true),
             default => false,
         };
     }
@@ -41,15 +41,15 @@ final class PortalAccountAccess
     public function assignableCreativeRoles(string $actor): array
     {
         return match ($actor) {
-            'admin' => [...PortalSession::CREATIVE_AGENTS, ...PortalSession::CREATIVE_LEADERS],
-            'manager', 'spv' => PortalSession::CREATIVE_AGENTS,
+            'admin' => [...CreativeRoleGroups::CREATIVE_AGENTS, ...CreativeRoleGroups::CREATIVE_LEADERS],
+            'manager', 'spv' => CreativeRoleGroups::CREATIVE_AGENTS,
             default => [],
         };
     }
 
     public function hasCreativeMembership(int $user, string $role): bool
     {
-        return in_array($role, [...PortalSession::CREATIVE_LEADERS, ...PortalSession::CREATIVE_AGENTS], true)
+        return in_array($role, [...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS], true)
             && DB::table('creative_memberships')->join('users', 'users.id', '=', 'creative_memberships.user_id')
                 ->join('departments', 'departments.id', '=', 'users.department_id')
                 ->join('onboarding_states', 'onboarding_states.user_id', '=', 'users.id')
@@ -60,7 +60,7 @@ final class PortalAccountAccess
 
     public function activeAccounts(): Builder
     {
-        $creative = [...PortalSession::CREATIVE_AGENTS, ...PortalSession::CREATIVE_LEADERS];
+        $creative = [...CreativeRoleGroups::CREATIVE_AGENTS, ...CreativeRoleGroups::CREATIVE_LEADERS];
 
         return DB::table('users')->join('user_roles', 'user_roles.user_id', '=', 'users.id')
             ->leftJoin('onboarding_states', 'onboarding_states.user_id', '=', 'users.id')
@@ -120,7 +120,7 @@ final class PortalAccountAccess
 
     public function canViewRetailBranding(array $current): bool
     {
-        return $current['state'] === 'completed' && (in_array($current['role'], PortalSession::CREATIVE_LEADERS, true)
+        return $current['state'] === 'completed' && (in_array($current['role'], CreativeRoleGroups::CREATIVE_LEADERS, true)
             || $this->activePermission($current['user']->id, self::RETAIL_BRANDING_VIEW)->exists());
     }
 

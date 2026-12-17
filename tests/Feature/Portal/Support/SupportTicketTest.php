@@ -115,8 +115,11 @@ class SupportTicketTest extends TestCase
             'key' => (string) Str::uuid(), 'summary' => 'Synthetic login report',
             'email' => 'synthetic@example.invalid', 'whatsapp' => '+12025550178',
         ];
+        $this->post($intake, $input)->assertStatus(406);
+        $this->assertDatabaseCount('support_login_tickets', 0);
         $this->requestFrom('public', 'POST', $intake, $input + ['password' => 'synthetic-do-not-store'])->assertUnprocessable();
-        $reference = $this->requestFrom('public', 'POST', $intake, $input)->assertCreated()->assertJsonMissingPath('email')->json('reference');
+        $reference = $this->requestFrom('public', 'POST', $intake, $input)->assertCreated()
+            ->assertHeader('Cache-Control', 'no-store, private')->assertJsonMissingPath('email')->json('reference');
         $this->requestFrom('public', 'POST', $intake, $input)->assertOk()->assertJsonPath('reference', $reference);
         $this->requestFrom('public', 'POST', $intake, array_replace($input, ['summary' => 'Different report']))->assertConflict();
         $ticket = "$queue/$reference";

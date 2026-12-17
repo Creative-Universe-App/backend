@@ -51,4 +51,10 @@ final class PortalDesignRequestAccess
             }
         });
     }
+
+    public function openRequestsFor(int $designer): array
+    {
+        return DB::table('design_requests')->where('designer_id', $designer)
+            ->whereNotIn('status', ['completed', 'cancelled'])->pluck('id')->all();
+    }
 }

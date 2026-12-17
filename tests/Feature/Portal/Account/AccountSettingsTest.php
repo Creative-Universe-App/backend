@@ -152,10 +152,13 @@ class AccountSettingsTest extends TestCase
         $this->requestFrom('member', 'GET', '/api/portal/account')->assertOk()->assertJsonPath('photo_url', null);
         $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jWZ0AAAAASUVORK5CYII=', true);
         $this->requestFrom('member', 'POST', $photo, ['photo' => UploadedFile::fake()->createWithContent('portrait.png', $png)])->assertNoContent();
-        $original = $this->requestFrom('member', 'GET', $photo)->assertOk()->assertHeader('Content-Type', 'image/png')->getContent();
+        $original = $this->requestFrom('member', 'GET', $photo)->assertOk()->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('X-Content-Type-Options', 'nosniff')->getContent();
         $this->requestFrom('member', 'GET', '/api/portal/account')->assertOk()->assertJsonPath('photo_url', url($photo));
         $this->requestFrom('member', 'POST', $photo, ['photo' => UploadedFile::fake()->createWithContent('invalid.txt', 'not an image')])->assertUnprocessable();
         $this->assertSame($original, $this->requestFrom('member', 'GET', $photo)->assertOk()->getContent());
+        DB::table('portal_profile_photos')->update(['content_hash' => str_repeat('0', 64)]);
+        $this->requestFrom('member', 'GET', $photo)->assertInternalServerError();
         $replacement = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7XcAAAAASUVORK5CYII=', true);
         $this->requestFrom('member', 'POST', $photo, ['photo' => UploadedFile::fake()->createWithContent('replacement.png', $replacement)])->assertNoContent();
         $this->assertSame($replacement, $this->requestFrom('member', 'GET', $photo)->assertOk()->getContent());

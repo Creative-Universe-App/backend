@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Services\Support;
+
+use App\Services\Notifications\PortalNotificationStore;
+use Illuminate\Support\Facades\DB;
+
+final class ClaimSupportTicket
+{
+    public function __construct(private PortalNotificationStore $notifications) {}
+
+    public function claim(int $ticket, int $actor): array
+    {
+        $row = DB::table('support_tickets')->where('id', $ticket)->lockForUpdate()->first();
+        abort_if($row === null, 404);
+        abort_if($row->reporter_user_id === $actor, 403);
+        if ($row->assignee_user_id !== null) {
+            abort_unless($row->assignee_user_id === $actor, 409);
+
+            return [$row->conversation_id, false];
+        }
+        abort_unless($row->status === 'open', 409);
+        $conversation = DB::table('conversations')->insertGetId(['type' => 'support', 'created_at' => now(), 'last_activity_at' => now()]);
+        foreach ([$actor, $row->reporter_user_id] as $user) {
+            DB::table('conversation_members')->insert(['conversation_id' => $conversation, 'user_id' => $user]);
+        }
+        DB::table('support_tickets')->where('id', $ticket)->update(['assignee_user_id' => $actor, 'conversation_id' => $conversation, 'status' => 'processing', 'updated_at' => now()]);
+        $event = DB::table('support_events')->insertGetId(['ticket_id' => $ticket, 'actor_id' => $actor, 'status' => 'processing', 'created_at' => now()]);
+        $this->notifications->supportEvent($ticket, $event, $row->reporter_user_id);
+
+        return [$conversation, true];
+    }
+}

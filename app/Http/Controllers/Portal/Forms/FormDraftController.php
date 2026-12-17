@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Portal\Forms;
 
+use App\Http\Forms\FormDraftInput;
 use App\Services\Forms\PortalFormDefinition;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 
 final class FormDraftController
 {
-    public function __construct(private PortalSession $sessions, private PortalFormDefinition $definitions) {}
+    public function __construct(private PortalSession $sessions, private PortalFormDefinition $definitions, private FormDraftInput $draftInput) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -28,7 +30,7 @@ final class FormDraftController
     {
         return $this->sessions->transaction($request, function (array $current) use ($request): JsonResponse {
             $drafts = $this->owned($current);
-            $input = $this->definitions->read($request, ['key' => ['required', 'uuid']]);
+            $input = $this->draftInput->read($request, ['key' => ['required', 'uuid']]);
             $key = strtolower($input['key']);
             $definition = $this->definitions->encode($input['definition']);
             $fingerprint = hash('sha256', $definition);
@@ -58,7 +60,7 @@ final class FormDraftController
             $query = $this->owned($current)->where('id', $form);
             $draft = (clone $query)->lockForUpdate()->first();
             abort_if($draft === null, 404);
-            $input = $this->definitions->read($request, ['revision' => ['required', 'integer', 'min:1']]);
+            $input = $this->draftInput->read($request, ['revision' => ['required', 'integer', 'min:1']]);
             $revision = (int) $input['revision'];
             $definition = $this->definitions->encode($input['definition']);
             if ($draft->revision === $revision + 1 && $this->definitions->encode($this->definition($draft)) === $definition) {
@@ -125,7 +127,7 @@ final class FormDraftController
 
     private function owned(array $current): Builder
     {
-        abort_unless($current['state'] === 'completed' && in_array($current['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true), 403);
+        abort_unless($current['state'] === 'completed' && in_array($current['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
 
         return DB::table('portal_form_drafts')->where('owner_id', $current['user']->id);
     }

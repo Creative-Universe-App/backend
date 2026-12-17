@@ -11,10 +11,6 @@ use Illuminate\Support\Facades\DB;
 
 final class PortalSession
 {
-    public const CREATIVE_AGENTS = ['creative_designer', 'creative_video', 'content_creator', 'creative_video_analyst'];
-
-    public const CREATIVE_LEADERS = ['manager', 'spv'];
-
     private const TOKEN = 'development_portal_device_token';
 
     private const PROVIDER = 'development_portal_provider';

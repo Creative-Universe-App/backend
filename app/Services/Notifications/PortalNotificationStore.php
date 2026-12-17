@@ -2,8 +2,8 @@
 
 namespace App\Services\Notifications;
 
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
-use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -52,7 +52,7 @@ final class PortalNotificationStore
 
     public function applicationSubmitted(int $applicant): void
     {
-        $reviewers = DB::table('user_roles')->where('access_enabled', true)->whereIn('role', PortalSession::CREATIVE_LEADERS)
+        $reviewers = DB::table('user_roles')->where('access_enabled', true)->whereIn('role', CreativeRoleGroups::CREATIVE_LEADERS)
             ->get(['user_id', 'role'])->filter(fn (object $entry) => $this->access->hasCreativeMembership($entry->user_id, $entry->role)
                 && $this->access->restriction($entry->user_id) === null)->pluck('user_id')->all();
         $this->publish("onboarding:submitted:$applicant", self::APPLICATION_SUBMITTED, (string) $applicant, $reviewers);
@@ -79,30 +79,14 @@ final class PortalNotificationStore
         $this->publish("design:$design:$version:$type", $type, (string) $design, (array) $recipients);
     }
 
-    public function designAssignmentReview(int $account, int $transition): void
+    public function designAssignmentReview(int $design, int $transition, array $managers): void
     {
-        $managers = $this->access->activeAccounts()->where('user_roles.role', 'manager')
-            ->where('users.id', '<>', $account)->pluck('users.id')->all();
-        $requests = DB::table('design_requests')->where('designer_id', $account)
-            ->whereNotIn('status', ['completed', 'cancelled'])->pluck('id');
-        foreach ($requests as $id) {
-            $this->publish("design:$id:assignment-review:$transition", self::DESIGN_ASSIGNMENT_REVIEW_REQUIRED, (string) $id, $managers);
-        }
+        $this->publish("design:$design:assignment-review:$transition", self::DESIGN_ASSIGNMENT_REVIEW_REQUIRED, (string) $design, $managers);
     }
 
-    public function productionAssignmentReview(int $account, int $transition): void
+    public function productionAssignmentReview(int $production, int $transition, array $managers): void
     {
-        $managers = $this->access->activeAccounts()->where('user_roles.role', 'manager')->where('users.id', '<>', $account)->pluck('users.id')->all();
-        $assignments = DB::table('video_assignment_events')->selectRaw('MAX(id) AS id')
-            ->groupBy('production_request_id', 'brief_version', 'stage');
-        $ids = DB::table('production_requests as tasks')->whereNotNull('tasks.submitted_at')->whereNotIn('tasks.status', ['completed', 'cancelled'])
-            ->where(fn ($query) => $query->where('tasks.moodboard_assignee_id', $account)
-                ->orWhereExists(DB::table('video_assignment_events as events')->selectRaw('1')->whereIn('events.id', $assignments)
-                    ->whereColumn('events.production_request_id', 'tasks.id')->whereColumn('events.brief_version', 'tasks.approved_brief_version')->where('events.user_id', $account)))
-            ->pluck('tasks.id');
-        foreach ($ids as $id) {
-            $this->publish("production:$id:assignment-review:$transition", self::PRODUCTION_ASSIGNMENT_REVIEW_REQUIRED, (string) $id, $managers);
-        }
+        $this->publish("production:$production:assignment-review:$transition", self::PRODUCTION_ASSIGNMENT_REVIEW_REQUIRED, (string) $production, $managers);
     }
 
     public function retailEvent(int $task, int $event, array $recipients): void

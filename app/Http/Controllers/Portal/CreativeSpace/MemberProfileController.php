@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers\Portal\CreativeSpace;
 
+use App\Http\Responses\ProfilePhotoResponse;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
-use App\Services\Portal\PortalProfilePhoto;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
@@ -15,9 +16,9 @@ use Illuminate\Validation\ValidationException;
 
 final class MemberProfileController
 {
-    private const CREATIVE_ROLES = [...PortalSession::CREATIVE_LEADERS, ...PortalSession::CREATIVE_AGENTS];
+    private const CREATIVE_ROLES = [...CreativeRoleGroups::CREATIVE_LEADERS, ...CreativeRoleGroups::CREATIVE_AGENTS];
 
-    public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts, private PortalProfilePhoto $photos) {}
+    public function __construct(private PortalSession $sessions, private PortalAccountAccess $accounts, private ProfilePhotoResponse $photos) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -43,7 +44,7 @@ final class MemberProfileController
         $this->requireCreative($this->sessions->current($request));
         abort_unless($this->members()->where('users.id', $member)->exists(), 404);
 
-        return $this->photos->responseFor($member);
+        return $this->photos->forUser($member);
     }
 
     public function history(Request $request, int $member): JsonResponse
@@ -52,7 +53,7 @@ final class MemberProfileController
         abort_unless($current['state'] === 'completed', 403);
         $role = $current['role'];
         $own = $member === $current['user']->id && in_array($role, self::CREATIVE_ROLES, true);
-        abort_unless($own || in_array($role, ['admin', ...PortalSession::CREATIVE_LEADERS], true), 403);
+        abort_unless($own || in_array($role, ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
         $periods = DB::table('creative_memberships')->where('user_id', $member)
             ->when(! $own && $role === 'spv', fn (Builder $query) => $query->where('role', 'creative_designer'));
         abort_unless($periods->exists(), 404);
@@ -63,7 +64,7 @@ final class MemberProfileController
     public function rename(Request $request, int $member): JsonResponse
     {
         return $this->sessions->transaction($request, function (array $current) use ($request, $member): JsonResponse {
-            abort_unless($current['state'] === 'completed' && in_array($current['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true), 403);
+            abort_unless($current['state'] === 'completed' && in_array($current['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true), 403);
             $profile = $this->members()->where('users.id', $member)->lockForUpdate()->first([...$this->profileColumns(), 'user_roles.role']);
             abort_if($profile === null, 404);
             abort_unless($this->accounts->canManage($current['role'], $profile->role)

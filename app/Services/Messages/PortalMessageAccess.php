@@ -3,7 +3,7 @@
 namespace App\Services\Messages;
 
 use App\Services\Design\PortalDesignRequestAccess;
-use App\Services\Portal\PortalSession;
+use App\Services\Portal\CreativeRoleGroups;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -32,7 +32,7 @@ final class PortalMessageAccess
                     ->whereColumn('support_tickets.conversation_id', 'conversations.id')
                     ->where(function (Builder $participants) use ($actor, $current): void {
                         $participants->where('reporter_user_id', $actor);
-                        if (in_array($current['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true)) {
+                        if (in_array($current['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true)) {
                             $participants->orWhere('assignee_user_id', $actor);
                         }
                     }));
@@ -61,7 +61,7 @@ final class PortalMessageAccess
     public function canRead(array $current, int $conversation): bool
     {
         return $this->member($current, $conversation) !== null
-            || (in_array($current['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true)
+            || (in_array($current['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true)
                 && $this->designAssignments()->where('requests.conversation_id', $conversation)->exists());
     }
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\RequireLocalDevelopmentProfile;
+use App\Services\Design\InfeasibleDesignDeadlineException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['new_password']);
+        $exceptions->dontReport(InfeasibleDesignDeadlineException::class);
+        $exceptions->render(fn (InfeasibleDesignDeadlineException $failure) => response()->json([
+            'message' => $failure->getMessage(),
+            'errors' => ['requested_date' => ['Choose a feasible deadline.']],
+            'earliest_date' => $failure->earliestDate,
+        ], 422));
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

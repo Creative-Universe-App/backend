@@ -2,7 +2,7 @@
 
 namespace App\Services\Retail;
 
-use App\Services\Portal\PortalSession;
+use App\Services\Portal\CreativeRoleGroups;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -12,7 +12,7 @@ final class RetailKvAccess
     {
         abort_unless($current['state'] === 'completed', 403);
         $query = DB::table('retail_kv_tasks')->select(['id', 'store_id', 'vendor_id', 'title', 'vendor_pic', 'deadline', 'status', 'sent_at', 'created_at']);
-        if (! in_array($current['role'], PortalSession::CREATIVE_LEADERS, true)) {
+        if (! in_array($current['role'], CreativeRoleGroups::CREATIVE_LEADERS, true)) {
             $query->whereIn('id', DB::table('retail_kv_people')->where('user_id', $current['user']->id)
                 ->whereIn('role', $current['role'] === 'creative_designer' ? ['designer', 'cc'] : ['cc'])->select('task_id'));
         }

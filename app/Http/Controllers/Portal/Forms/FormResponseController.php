@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Portal\Forms;
 
+use App\Services\Forms\FormResponseAccess;
 use App\Services\Forms\PortalFormDefinition;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalSession;
 use Illuminate\Database\Query\Builder;
@@ -14,13 +16,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class FormResponseController
 {
-    public function __construct(private PortalSession $sessions, private PortalFormDefinition $definitions, private PortalAccountAccess $accounts) {}
+    public function __construct(private PortalSession $sessions, private PortalFormDefinition $definitions, private PortalAccountAccess $accounts, private FormResponseAccess $responseAccess) {}
 
     public function store(Request $request, int $form): JsonResponse
     {
         return $this->sessions->transaction($request, function (array $current) use ($request, $form): JsonResponse {
             abort_unless($current['state'] === 'completed', 403);
-            $draft = $this->form($form, lock: true);
+            $draft = $this->responseAccess->form($form, lock: true);
             $version = $this->version($form);
             abort_unless($draft->publication_status === 'published' && $this->definition($version)['mode'] === 'login', 404);
             $data = $request->validate(['key' => ['required', 'uuid'], 'version' => ['required', 'integer', 'min:1'], 'answers' => ['present', 'array']]);
@@ -50,7 +52,7 @@ final class FormResponseController
     {
         return $this->sessions->transaction($request, function (array $current) use ($request, $form, $response): JsonResponse {
             abort_unless($current['state'] === 'completed', 403);
-            $draft = $this->form($form, lock: true);
+            $draft = $this->responseAccess->form($form, lock: true);
             $query = DB::table('portal_form_responses')->where(['form_id' => $form, 'id' => $response, 'user_id' => $current['user']->id]);
             $old = (clone $query)->first();
             abort_if($old === null, 404);
@@ -98,7 +100,7 @@ final class FormResponseController
     {
         $this->sessions->transaction($request, function (array $current) use ($request, $form, $response): void {
             abort_unless($current['state'] === 'completed' && $current['role'] === 'admin', 403);
-            $draft = $this->form($form, lock: true);
+            $draft = $this->responseAccess->form($form, lock: true);
             abort_unless($draft->publication_status === 'closed', 409);
             $reason = $request->validate(['reason' => ['required', 'string', 'max:1000']])['reason'];
             $target = ['form_id' => $form, 'response_id' => $response];
@@ -119,7 +121,7 @@ final class FormResponseController
 
     private function publicVersion(int $form, bool $lock = false): object
     {
-        abort_unless($this->form($form, $lock)->publication_status === 'published', 404);
+        abort_unless($this->responseAccess->form($form, $lock)->publication_status === 'published', 404);
         $version = $this->version($form);
         abort_unless($this->definition($version)['mode'] === 'public', 404);
 
@@ -141,7 +143,7 @@ final class FormResponseController
     public function export(Request $request, int $form): StreamedResponse
     {
         $query = $this->managementQuery($request, $form, export: true);
-        $this->auditExport($request, $form);
+        $this->responseAccess->auditExport($this->sessions->current($request)['user']->id, $form);
 
         return response()->streamDownload(function () use ($query): void {
             $file = fopen('php://output', 'wb');
@@ -153,18 +155,11 @@ final class FormResponseController
         }, 'form-responses.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'private, no-store']);
     }
 
-    private function auditExport(Request $request, int $form): void
-    {
-        DB::table('portal_form_response_exports')->insert([
-            'form_id' => $form, 'actor_id' => $this->sessions->current($request)['user']->id, 'created_at' => now(),
-        ]);
-    }
-
     public function setAccess(Request $request, int $form, int $account): Response
     {
         $this->sessions->transaction($request, function (array $current) use ($request, $form, $account): void {
-            abort_unless($current['state'] === 'completed' && in_array($current['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true)
-                && $this->form($form, lock: true)->owner_id === $current['user']->id, 404);
+            abort_unless($current['state'] === 'completed' && in_array($current['role'], ['admin', ...CreativeRoleGroups::CREATIVE_LEADERS], true)
+                && $this->responseAccess->form($form, lock: true)->owner_id === $current['user']->id, 404);
             $input = $request->validate(['read' => ['required', 'boolean'], 'export' => ['required', 'boolean']]);
             $read = (bool) $input['read'];
             $export = (bool) $input['export'];
@@ -186,31 +181,14 @@ final class FormResponseController
     private function managementQuery(Request $request, int $form, bool $export = false): Builder
     {
         $current = $this->sessions->current($request);
-        abort_unless($current['state'] === 'completed', 404);
-        $actor = $current['user']->id;
-        $owner = $this->form($form)->owner_id === $actor && in_array($current['role'], ['admin', ...PortalSession::CREATIVE_LEADERS], true);
-        $grant = DB::table('portal_form_response_access')->where(['form_id' => $form, 'user_id' => $actor]);
-        abort_unless($owner || $grant->when($export, fn (Builder $query) => $query->where('can_export', true))->exists(), 404);
+        $this->responseAccess->requireAccess($current, $form, $export);
         $filter = $request->validate([
             'version' => ['sometimes', 'required', 'integer', 'min:1'],
             'from' => ['sometimes', 'required', 'date_format:Y-m-d'],
             'to' => ['sometimes', 'required', 'date_format:Y-m-d'],
         ]);
 
-        return DB::table('portal_form_responses as responses')->join('portal_form_versions as versions', 'versions.id', '=', 'responses.version_id')
-            ->where('responses.form_id', $form)
-            ->when(isset($filter['version']), fn (Builder $query) => $query->where('versions.version_no', $filter['version']))
-            ->when(isset($filter['from']), fn (Builder $query) => $query->whereDate('responses.submitted_at', '>=', $filter['from']))
-            ->when(isset($filter['to']), fn (Builder $query) => $query->whereDate('responses.submitted_at', '<=', $filter['to']))
-            ->select(['responses.id', 'versions.version_no as version', 'responses.answers', 'responses.submitted_at', 'responses.edited_at']);
-    }
-
-    private function form(int $form, bool $lock = false): object
-    {
-        $draft = DB::table('portal_form_drafts')->where('id', $form)->when($lock, fn (Builder $query) => $query->lockForUpdate())->first();
-        abort_if($draft === null, 404);
-
-        return $draft;
+        return $this->responseAccess->responses($form, $filter);
     }
 
     private function version(int $form, ?int $id = null): object

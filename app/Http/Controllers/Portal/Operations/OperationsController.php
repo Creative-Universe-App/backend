@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Portal\Operations;
 
 use App\Services\Design\PortalDesignRequestAccess;
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalDatabaseHealth;
 use App\Services\Portal\PortalSession;
@@ -41,8 +42,8 @@ final class OperationsController
     public function leadership(Request $request, PortalAccountAccess $accounts, PortalDesignRequestAccess $designAccess): JsonResponse
     {
         $current = $this->sessions->current($request);
-        abort_unless($current['state'] === 'completed' && in_array($current['role'], PortalSession::CREATIVE_LEADERS, true), 403);
-        $roles = $current['role'] === 'spv' ? ['creative_designer'] : PortalSession::CREATIVE_AGENTS;
+        abort_unless($current['state'] === 'completed' && in_array($current['role'], CreativeRoleGroups::CREATIVE_LEADERS, true), 403);
+        $roles = $current['role'] === 'spv' ? ['creative_designer'] : CreativeRoleGroups::CREATIVE_AGENTS;
         try {
             $count = $accounts->activeAccounts()->whereIn('user_roles.role', $roles)->count();
             $team = ['status' => 'available', 'active_agents' => $count];
