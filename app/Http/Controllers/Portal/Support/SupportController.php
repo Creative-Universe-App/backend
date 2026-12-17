@@ -6,7 +6,6 @@ use App\Services\Messages\PortalMessageAccess;
 use App\Services\Portal\PortalAccessState;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
-use App\Services\Portal\PortalRole;
 use App\Services\Portal\PortalSession;
 use App\Services\Support\ClaimSupportTicket;
 use App\Services\Support\LoginTicketAccess;
@@ -163,9 +162,8 @@ final class SupportController
 
     public function claim(Request $request, int $ticket): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($ticket): JsonResponse {
-            abort_unless($current->state === PortalAccessState::Completed && SupportTicketAccess::isStaff($current), 403);
-            [$id, $created] = $this->claimTicket->claim($ticket, $current->user->id);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $actor) use ($ticket): JsonResponse {
+            [$id, $created] = $this->claimTicket->claimAsStaff($actor, $ticket);
 
             return response()->json(['conversation_id' => $id], $created ? 201 : 200);
         });
@@ -173,24 +171,16 @@ final class SupportController
 
     public function assign(Request $request, int $ticket): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $ticket): JsonResponse {
-            abort_unless($current->state === PortalAccessState::Completed && $current->role === PortalRole::Admin, 403);
-            $input = $request->validate(['key' => ['required', 'uuid'], 'action' => ['required', Rule::in(['handoff', 'reopen'])],
-                'assignee_id' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:1000'], 'summary' => ['required', 'string', 'max:4000']]);
-
-            return response()->json(['conversation_id' => $this->assignments->assign($ticket, $current->toSessionArray(), $input)]);
-        });
+        return $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => response()->json([
+            'conversation_id' => $this->assignments->assignAsAdmin($actor, $ticket, fn () => $request->validate(['key' => ['required', 'uuid'], 'action' => ['required', Rule::in(['handoff', 'reopen'])],
+                'assignee_id' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:1000'], 'summary' => ['required', 'string', 'max:4000']])),
+        ]));
     }
 
     public function requestHandoff(Request $request, int $ticket): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $ticket): JsonResponse {
-            abort_unless($current->state === PortalAccessState::Completed && SupportTicketAccess::isStaff($current), 403);
-            $row = DB::table('support_tickets')->where('id', $ticket)->lockForUpdate()->first();
-            abort_if($row === null, 404);
-            abort_unless($row->assignee_user_id === $current->user->id, 403);
-            $input = $request->validate(['key' => ['required', 'uuid'], 'reason' => ['required', 'string', 'max:1000'], 'summary' => ['required', 'string', 'max:4000']]);
-            [$id, $created] = $this->assignments->requestHandoff($ticket, $row, $current->toSessionArray(), $input);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $actor) use ($request, $ticket): JsonResponse {
+            [$id, $created] = $this->assignments->handoffAsAssignee($actor, $ticket, fn () => $request->validate(['key' => ['required', 'uuid'], 'reason' => ['required', 'string', 'max:1000'], 'summary' => ['required', 'string', 'max:4000']]));
 
             return response()->json(['id' => $id], $created ? 201 : 200);
         });

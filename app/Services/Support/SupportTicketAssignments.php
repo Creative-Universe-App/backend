@@ -4,7 +4,11 @@ namespace App\Services\Support;
 
 use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Portal\CreativeRoleGroups;
+use App\Services\Portal\PortalAccessState;
 use App\Services\Portal\PortalAccountAccess;
+use App\Services\Portal\PortalActor;
+use App\Services\Portal\PortalRole;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 final class SupportTicketAssignments
@@ -57,5 +61,24 @@ final class SupportTicketAssignments
         $this->notifications->supportEvent($ticket, $event, $admins);
 
         return [$event, true];
+    }
+
+    public function assignAsAdmin(PortalActor $current, int $ticket, Closure $validate): ?int
+    {
+        abort_unless($current->state === PortalAccessState::Completed && $current->role === PortalRole::Admin, 403);
+        $input = $validate();
+
+        return $this->assign($ticket, $current->toSessionArray(), $input);
+    }
+
+    public function handoffAsAssignee(PortalActor $current, int $ticket, Closure $validate): array
+    {
+        abort_unless($current->state === PortalAccessState::Completed && SupportTicketAccess::isStaff($current), 403);
+        $row = DB::table('support_tickets')->where('id', $ticket)->lockForUpdate()->first();
+        abort_if($row === null, 404);
+        abort_unless($row->assignee_user_id === $current->user->id, 403);
+        $input = $validate();
+
+        return $this->requestHandoff($ticket, $row, $current->toSessionArray(), $input);
     }
 }

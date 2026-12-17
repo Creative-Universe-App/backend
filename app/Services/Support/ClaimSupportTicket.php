@@ -3,6 +3,8 @@
 namespace App\Services\Support;
 
 use App\Services\Notifications\PortalNotificationStore;
+use App\Services\Portal\PortalAccessState;
+use App\Services\Portal\PortalActor;
 use Illuminate\Support\Facades\DB;
 
 final class ClaimSupportTicket
@@ -29,5 +31,12 @@ final class ClaimSupportTicket
         $this->notifications->supportEvent($ticket, $event, $row->reporter_user_id);
 
         return [$conversation, true];
+    }
+
+    public function claimAsStaff(PortalActor $current, int $ticket): array
+    {
+        abort_unless($current->state === PortalAccessState::Completed && SupportTicketAccess::isStaff($current), 403);
+
+        return $this->claim($ticket, $current->user->id);
     }
 }
