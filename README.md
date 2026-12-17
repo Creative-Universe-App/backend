@@ -56,6 +56,11 @@ berjalan dengan PHP dan SQLite lokal tanpa kredensial layanan luar. Konfigurasi
 khusus Pusher dan identitas memakai konfigurasi privat. Simpan `.env`, key dan
 database di luar Git dan snapshot environment bersama.
 
+Unggahan foto profil Portal mendukung JPEG, PNG, dan WebP hingga 5 MiB.
+Untuk PHP lokal, pastikan `upload_max_filesize = 5M` dan `post_max_size = 8M`
+atau lebih besar agar seluruh permintaan multipart muat. Jalankan `php --ini`
+untuk melihat lokasi konfigurasi aktif, lalu mulai ulang backend setelah mengubahnya.
+
 **Login Portal dengan MySQL lokal.** Jalankan Laravel pada loopback dan setel
 `CU_DEVELOPMENT_PORTAL=true` serta `CU_DEVELOPMENT_MYSQL_LOGIN=true` di `.env`.
 Profil ini memerlukan MySQL loopback, `APP_KEY`, dan sesi database pada koneksi
