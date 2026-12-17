@@ -3,12 +3,16 @@
 namespace App\Services\Design;
 
 use App\Services\Notifications\PortalNotificationStore;
+use App\Services\Portal\PortalAccessState;
+use App\Services\Portal\PortalActor;
+use App\Services\Portal\PortalRole;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 final class DesignOutputReviews
 {
-    public function __construct(private PortalDesignRequestAccess $access, private PortalDesignTimer $timer, private PortalNotificationStore $notifications) {}
+    public function __construct(private PortalDesignRequestAccess $access, private PortalDesignTimer $timer, private PortalNotificationStore $notifications, private PortalDesignPlanning $planning) {}
 
     public function reviewBySupervisor(int $design, object $task, int $reviewer, array $input): array
     {
@@ -103,5 +107,60 @@ final class DesignOutputReviews
             $this->timer->stop($active->id, 'paused_for_revision', $design);
             DB::table('design_requests')->where('id', $active->design_request_id)->update(['status' => 'paused']);
         }
+    }
+
+    public function supervisorDecision(PortalActor $current, int $design, Closure $validate): array
+    {
+        abort_unless($current->state === PortalAccessState::Completed && $current->role === PortalRole::Spv, 403);
+        $task = $this->access->task($design, lock: true);
+        $reviewer = $current->user->id;
+        $input = $validate();
+
+        return $this->reviewBySupervisor($design, $task, $reviewer, $input);
+    }
+
+    public function ordererDecision(PortalActor $current, int $design, Closure $validate): array
+    {
+        abort_unless($current->state === PortalAccessState::Completed, 403);
+        $task = $this->access->task($design, lock: true);
+        $reviewer = $current->user->id;
+        abort_unless($task->user_id === $reviewer, 404);
+        $input = $validate();
+
+        return $this->reviewByOrderer($design, $task, $reviewer, $input);
+    }
+
+    public function reserveMinorRevision(PortalActor $current, int $design, Closure $validate): array
+    {
+        $this->planning->lockDesigner($current->user->id);
+        $task = $this->access->lockAssignedTask($current, $design);
+        $input = $validate();
+        $version = (int) $input['version'];
+        $minutes = (int) $input['minutes'];
+        $canSplit = (bool) $input['can_split'];
+        $key = ['design_request_id' => $design, 'version' => $version];
+        $existing = DB::table('design_revision_work')->where($key)->lockForUpdate()->first();
+        if ($existing !== null) {
+            abort_unless($existing->estimated_by === $task->designer_id && $existing->estimated_minutes === $minutes
+                && (bool) $existing->can_split === $canSplit, 409);
+
+            return [$existing, false];
+        }
+        $latest = DB::table('design_orderer_reviews')->where('design_request_id', $design)->orderByDesc('version')->lockForUpdate()->first();
+        abort_unless($task->status === DesignRequestStatus::MinorEstimate->value && $latest?->version === $version && $latest->outcome === 'minor_in_quota', 409);
+        $slots = $this->planning->revisionSlots($task->designer_id, $minutes, $canSplit);
+        abort_if($slots === [], 409, 'The revision does not fit without displacing reserved capacity.');
+        $revision = DB::table('design_revision_work')->insertGetId($key + [
+            'estimated_by' => $task->designer_id, 'estimated_minutes' => $minutes, 'can_split' => $canSplit,
+            'ready_at' => now(), 'planned_start_date' => array_key_first($slots), 'estimated_date' => array_key_last($slots),
+        ]);
+        $allocations = [];
+        foreach ($slots as $date => $duration) {
+            $allocations[] = ['revision_id' => $revision, 'work_date' => $date, 'minutes' => $duration];
+        }
+        DB::table('design_revision_allocations')->insert($allocations);
+        DB::table('design_requests')->where('id', $design)->update(['status' => DesignRequestStatus::MinorQueued->value]);
+
+        return [DB::table('design_revision_work')->find($revision), true];
     }
 }
