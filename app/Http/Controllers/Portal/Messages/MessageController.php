@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Portal\Messages;
 use App\Services\Messages\ConversationChanges;
 use App\Services\Messages\PortalMessageAccess;
 use App\Services\Messages\SendConversationMessage;
-use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
 use App\Services\Portal\PortalRole;
@@ -125,24 +124,10 @@ final class MessageController
         $reference = DB::table('message_references')->join('messages', 'messages.id', '=', 'message_references.message_id')
             ->where(['messages.id' => $message, 'messages.conversation_id' => $conversation])
             ->first(['target_type', 'target_id']);
-        $destination = $reference === null ? null : $this->referenceDestination($current, $reference->target_type, $reference->target_id);
+        $destination = $reference === null ? null : $this->access->referenceDestination($current, $reference->target_type, $reference->target_id);
         abort_if($destination === null, 404);
 
         return response()->json(['destination' => $destination]);
-    }
-
-    private function referenceDestination(PortalActor $current, string $type, int $id): ?string
-    {
-        $staff = in_array($current->roleValue(), [PortalRole::Admin->value, ...CreativeRoleGroups::CREATIVE_LEADERS], true);
-
-        return match ($type) {
-            'support_ticket' => DB::table('support_tickets')->where('id', $id)
-                ->when(! $staff, fn (Builder $query) => $query->where('reporter_user_id', $current->user->id))->exists()
-                ? '/api/portal/support/tickets/'.$id : null,
-            'creative_application' => $staff && $this->accounts->pendingCreativeApplications()->where('users.id', $id)->exists()
-                ? '/api/portal/creative-approvals/'.$id : null,
-            default => null,
-        };
     }
 
     public function media(Request $request, int $conversation): JsonResponse
@@ -167,29 +152,8 @@ final class MessageController
 
     public function send(Request $request, int $conversation): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $conversation): JsonResponse {
-            $actor = $this->access->actor($current->toSessionArray());
-            $member = $this->access->member($current->toSessionArray(), $conversation);
-            abort_if($member === null, 404);
-            $rules = ['client_send_id' => ['required', 'uuid'], 'body' => ['required_without:attachment', 'nullable', 'string', 'max:10000'],
-                'attachment' => ['sometimes', 'required', 'file', 'max:20480', 'mimes:jpg,jpeg,png,webp,pdf,txt,doc,docx,xls,xlsx,mp4,mov,mp3,wav,ogg,webm'],
-                'reference' => ['sometimes', 'required', 'array:type,id', 'prohibits:attachment'],
-                'reference.type' => ['required_with:reference', 'in:support_ticket,creative_application'],
-                'reference.id' => ['required_with:reference', 'integer', 'min:1']];
-            if (array_diff_key($request->all(), array_flip(['client_send_id', 'body', 'attachment', 'reference'])) !== []) {
-                throw ValidationException::withMessages(['message' => 'Send only supported message fields.']);
-            }
-            $input = $request->validate($rules);
-            $input['body'] = $input['body'] ?? '';
-            $reference = isset($input['reference']) ? ['target_type' => $input['reference']['type'], 'target_id' => (int) $input['reference']['id']] : null;
-            if ($reference !== null && $this->referenceDestination($current, $reference['target_type'], $reference['target_id']) === null) {
-                throw ValidationException::withMessages(['reference' => 'The referenced object is unavailable.']);
-            }
-            $file = $input['attachment'] ?? null;
-            $filename = $file?->getClientOriginalName();
-            $bytes = $file === null ? null : file_get_contents($file->getRealPath());
-            abort_if($file !== null && ($bytes === false || $bytes === '' || mb_strlen($filename) > 255 || preg_match('/[\x00-\x1f\x7f]/', $filename)), 422);
-            [$id, $created] = $this->sendMessage->send($current->toSessionArray(), $actor, $conversation, $member->type, $input, $reference, $filename, $bytes);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $actor) use ($request, $conversation): JsonResponse {
+            [$id, $created] = $this->sendMessage->sendAsActor($actor, $conversation, fn () => $this->validateMessage($request));
 
             return response()->json(['id' => $id], $created ? 201 : 200);
         });
@@ -221,5 +185,19 @@ final class MessageController
         $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->changes->updatePreferences($actor, $conversation, fn () => $request->validate(['archived' => ['sometimes', 'required', 'boolean'], 'muted' => ['sometimes', 'required', 'boolean']])));
 
         return response()->noContent();
+    }
+
+    private function validateMessage(Request $request): array
+    {
+        $rules = ['client_send_id' => ['required', 'uuid'], 'body' => ['required_without:attachment', 'nullable', 'string', 'max:10000'],
+            'attachment' => ['sometimes', 'required', 'file', 'max:20480', 'mimes:jpg,jpeg,png,webp,pdf,txt,doc,docx,xls,xlsx,mp4,mov,mp3,wav,ogg,webm'],
+            'reference' => ['sometimes', 'required', 'array:type,id', 'prohibits:attachment'],
+            'reference.type' => ['required_with:reference', 'in:support_ticket,creative_application'],
+            'reference.id' => ['required_with:reference', 'integer', 'min:1']];
+        if (array_diff_key($request->all(), array_flip(['client_send_id', 'body', 'attachment', 'reference'])) !== []) {
+            throw ValidationException::withMessages(['message' => 'Send only supported message fields.']);
+        }
+
+        return $request->validate($rules);
     }
 }

@@ -6,7 +6,10 @@ use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Notifications\PortalNotificationStore;
 use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccountAccess;
+use App\Services\Portal\PortalActor;
+use Closure;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class SendConversationMessage
 {
@@ -68,5 +71,24 @@ final class SendConversationMessage
         }
 
         return $recipient;
+    }
+
+    public function sendAsActor(PortalActor $current, int $conversation, Closure $validate): array
+    {
+        $actor = $this->access->actor($current->toSessionArray());
+        $member = $this->access->member($current->toSessionArray(), $conversation);
+        abort_if($member === null, 404);
+        $input = $validate();
+        $input['body'] = $input['body'] ?? '';
+        $reference = isset($input['reference']) ? ['target_type' => $input['reference']['type'], 'target_id' => (int) $input['reference']['id']] : null;
+        if ($reference !== null && $this->access->referenceDestination($current, $reference['target_type'], $reference['target_id']) === null) {
+            throw ValidationException::withMessages(['reference' => 'The referenced object is unavailable.']);
+        }
+        $file = $input['attachment'] ?? null;
+        $filename = $file?->getClientOriginalName();
+        $bytes = $file === null ? null : file_get_contents($file->getRealPath());
+        abort_if($file !== null && ($bytes === false || $bytes === '' || mb_strlen($filename) > 255 || preg_match('/[\x00-\x1f\x7f]/', $filename)), 422);
+
+        return $this->send($current->toSessionArray(), $actor, $conversation, $member->type, $input, $reference, $filename, $bytes);
     }
 }
