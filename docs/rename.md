@@ -177,3 +177,4 @@ app/Services/Design/DesignOutputs.php
 app/Services/Design/SpecialDesignWork.php
 app/Services/Messages/ConversationChanges.php
 app/Services/Messages/ConversationHistory.php
+app/Services/Support/SupportTicketChanges.php
