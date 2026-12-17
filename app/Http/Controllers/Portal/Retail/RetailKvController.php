@@ -3,11 +3,7 @@
 namespace App\Http\Controllers\Portal\Retail;
 
 use App\Http\Responses\RetailBranchResponse;
-use App\Services\Portal\CreativeRoleGroups;
-use App\Services\Portal\PortalAccessState;
-use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
-use App\Services\Portal\PortalRole;
 use App\Services\Portal\PortalSession;
 use App\Services\Retail\ManageRetailKvTasks;
 use App\Services\Retail\RetailKvAccess;
@@ -15,7 +11,6 @@ use App\Services\Retail\RetailKvFiles;
 use App\Services\Retail\RetailKvPerformance;
 use App\Services\Retail\RetailKvStatus;
 use App\Services\Retail\UpdateRetailKvStatus;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +20,6 @@ final class RetailKvController
 {
     public function __construct(
         private PortalSession $sessions,
-        private PortalAccountAccess $accounts,
         private ManageRetailKvTasks $changes,
         private RetailKvFiles $files,
         private RetailKvPerformance $performanceReport,
@@ -40,14 +34,10 @@ final class RetailKvController
 
     public function designers(Request $request): JsonResponse
     {
-        $current = $this->sessions->currentActor($request);
-        abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), [PortalRole::Admin->value, PortalRole::Manager->value], true), 403);
-        $input = $request->validate(['q' => ['sometimes', 'required', 'string', 'max:150']]);
-        $designers = $this->accounts->activeAccounts()->where('user_roles.role', PortalRole::CreativeDesigner->value)
-            ->when(isset($input['q']), fn (Builder $query) => $query->whereLike('users.name', '%'.$input['q'].'%'))
-            ->orderBy('users.name')->orderBy('users.id')->paginate(25, ['users.id', 'users.name']);
-
-        return response()->json($designers);
+        return response()->json($this->access->designers(
+            $this->sessions->currentActor($request),
+            fn () => $request->validate(['q' => ['sometimes', 'required', 'string', 'max:150']]),
+        ));
     }
 
     public function storeTasks(Request $request, int $store): JsonResponse
@@ -110,20 +100,14 @@ final class RetailKvController
 
     public function performance(Request $request): JsonResponse
     {
-        $current = $this->sessions->currentActor($request);
-        abort_unless($current->state === PortalAccessState::Completed && (in_array($current->roleValue(), CreativeRoleGroups::CREATIVE_LEADERS, true)
-            || $this->accounts->activePermission($current->user->id, ManageRetailKvTasks::REPORT_PERMISSION)->exists()), 403);
-        $input = $request->validate([
-            'from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'compare_from' => ['required_with:compare_to', 'date_format:Y-m-d'],
-            'compare_to' => ['required_with:compare_from', 'date_format:Y-m-d', 'after_or_equal:compare_from'],
-        ]);
-        $report = $this->performanceReport->forPeriod(['from' => $input['from'], 'to' => $input['to']]);
-        if (isset($input['compare_from'], $input['compare_to'])) {
-            $report['comparison'] = $this->performanceReport->forPeriod(['from' => $input['compare_from'], 'to' => $input['compare_to']]);
-        }
-
-        return response()->json($report);
+        return response()->json($this->performanceReport->compare(
+            $this->sessions->currentActor($request),
+            fn () => $request->validate([
+                'from' => ['required', 'date_format:Y-m-d'], 'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+                'compare_from' => ['required_with:compare_to', 'date_format:Y-m-d'],
+                'compare_to' => ['required_with:compare_from', 'date_format:Y-m-d', 'after_or_equal:compare_from'],
+            ]),
+        ));
     }
 
     public function store(Request $request): JsonResponse

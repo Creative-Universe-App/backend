@@ -2,11 +2,17 @@
 
 namespace App\Services\Retail;
 
+use App\Services\Portal\PortalAccessState;
+use App\Services\Portal\PortalAccountAccess;
+use App\Services\Portal\PortalActor;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 final class RetailKvPerformance
 {
+    public function __construct(private PortalAccountAccess $accounts) {}
+
     public function forPeriod(array $period): array
     {
         $from = CarbonImmutable::parse($period['from'], 'Asia/Jakarta')->startOfDay()->utc();
@@ -52,5 +58,18 @@ final class RetailKvPerformance
             'average_completion_seconds' => $durations === [] ? null : array_sum($durations) / count($durations),
             'active_queue' => (object) $queue->all(), 'waiting_by_status' => (object) $waiting->all(),
         ];
+    }
+
+    public function compare(PortalActor $current, Closure $validate): array
+    {
+        abort_unless($current->state === PortalAccessState::Completed && ($current->isCreativeLeader()
+            || $this->accounts->activePermission($current->user->id, ManageRetailKvTasks::REPORT_PERMISSION)->exists()), 403);
+        $input = $validate();
+        $report = $this->forPeriod(['from' => $input['from'], 'to' => $input['to']]);
+        if (isset($input['compare_from'], $input['compare_to'])) {
+            $report['comparison'] = $this->forPeriod(['from' => $input['compare_from'], 'to' => $input['compare_to']]);
+        }
+
+        return $report;
     }
 }

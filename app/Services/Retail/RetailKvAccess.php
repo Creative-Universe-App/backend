@@ -3,12 +3,19 @@
 namespace App\Services\Retail;
 
 use App\Services\Portal\CreativeRoleGroups;
+use App\Services\Portal\PortalAccessState;
+use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
+use App\Services\Portal\PortalRole;
+use Closure;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class RetailKvAccess
 {
+    public function __construct(private PortalAccountAccess $accounts) {}
+
     public function visible(array $current): Builder
     {
         abort_unless($current['state'] === 'completed', 403);
@@ -40,5 +47,16 @@ final class RetailKvAccess
             });
 
         return $row;
+    }
+
+    public function designers(PortalActor $current, Closure $validate): LengthAwarePaginator
+    {
+        abort_unless($current->state === PortalAccessState::Completed && in_array($current->roleValue(), [PortalRole::Admin->value, PortalRole::Manager->value], true), 403);
+        $input = $validate();
+        $designers = $this->accounts->activeAccounts()->where('user_roles.role', PortalRole::CreativeDesigner->value)
+            ->when(isset($input['q']), fn (Builder $query) => $query->whereLike('users.name', '%'.$input['q'].'%'))
+            ->orderBy('users.name')->orderBy('users.id')->paginate(25, ['users.id', 'users.name']);
+
+        return $designers;
     }
 }
