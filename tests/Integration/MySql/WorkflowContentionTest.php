@@ -4,7 +4,7 @@ namespace Tests\Integration\MySql;
 
 use App\Services\Design\AcceptDesignBrief;
 use App\Services\Design\DesignBriefs;
-use App\Services\Design\PortalDesignPlanning;
+use App\Services\Design\DesignPlanning;
 use App\Services\Design\PortalDesignRequestAccess;
 use App\Services\Support\ClaimSupportTicket;
 use Illuminate\Database\QueryException;
@@ -74,7 +74,7 @@ class WorkflowContentionTest extends TestCase
             DB::setDefaultConnection('soc_a');
             $design = $this->pendingDesign($reporter, $assignee);
             $accept = function () use ($design, $assignee): bool {
-                app(PortalDesignPlanning::class)->lockDesigner($assignee);
+                app(DesignPlanning::class)->lockDesigner($assignee);
                 $request = app(PortalDesignRequestAccess::class)->task($design, lock: true);
 
                 return app(AcceptDesignBrief::class)->accept($design, $request, 1);

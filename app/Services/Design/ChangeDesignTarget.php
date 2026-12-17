@@ -11,7 +11,7 @@ final class ChangeDesignTarget
 {
     public function __construct(
         private PortalDesignRequestAccess $access,
-        private PortalDesignPlanning $planning,
+        private DesignPlanning $planning,
         private DesignBriefs $briefs,
     ) {}
 

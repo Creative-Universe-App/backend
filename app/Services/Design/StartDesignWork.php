@@ -9,7 +9,7 @@ final class StartDesignWork
 {
     public function __construct(
         private PortalDesignRequestAccess $access,
-        private PortalDesignPlanning $planning,
+        private DesignPlanning $planning,
         private DesignTimer $timer,
     ) {}
 

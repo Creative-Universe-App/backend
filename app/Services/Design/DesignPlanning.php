@@ -8,7 +8,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-final class PortalDesignPlanning
+final class DesignPlanning
 {
     private const RESERVED_STATUSES = ['queued', 'working', 'paused', 'spv_revision', 'minor_queued'];
 

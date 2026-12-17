@@ -12,7 +12,7 @@ final class AcceptDesignBrief
 {
     public function __construct(
         private PortalAccountAccess $accounts,
-        private PortalDesignPlanning $planning,
+        private DesignPlanning $planning,
         private DesignBriefs $briefs,
         private PortalNotificationStore $notifications,
         private PortalDesignRequestAccess $access,

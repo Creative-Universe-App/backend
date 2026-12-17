@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 final class DesignBriefs
 {
     public function __construct(
-        private PortalDesignPlanning $planning,
+        private DesignPlanning $planning,
         private PortalNotificationStore $notifications,
         private PortalDesignRequestAccess $access,
     ) {}

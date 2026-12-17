@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Portal\ODCS\Design;
 
-use App\Services\Design\PortalDesignPlanning;
+use App\Services\Design\DesignPlanning;
 use App\Services\Design\SpecialDesignWork;
 use App\Services\Portal\PortalActor;
 use App\Services\Portal\PortalSession;
@@ -55,7 +55,7 @@ final class SpecialWorkController
         });
     }
 
-    public function milestoneAction(Request $request, int $project, int $milestone, string $action, PortalDesignPlanning $planning): JsonResponse
+    public function milestoneAction(Request $request, int $project, int $milestone, string $action, DesignPlanning $planning): JsonResponse
     {
         return $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => response()->json(
             $this->work->milestoneAction($actor, $project, $milestone, $action, $planning, fn () => $request->validate(['revision' => ['required', 'integer', 'min:1']] + ($action === 'estimate' ? [

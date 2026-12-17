@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 final class ReassignDesignWork
 {
-    public function __construct(private PortalDesignPlanning $planning, private PortalDesignRequestAccess $access, private DesignTimer $timer) {}
+    public function __construct(private DesignPlanning $planning, private PortalDesignRequestAccess $access, private DesignTimer $timer) {}
 
     public function reassign(int $actor, int $design, array $input): int
     {

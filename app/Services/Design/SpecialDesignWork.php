@@ -183,7 +183,7 @@ final class SpecialDesignWork
         return [['id' => $milestone, 'revision' => $revision], false];
     }
 
-    public function milestoneAction(PortalActor $current, int $project, int $milestone, string $action, PortalDesignPlanning $planning, Closure $validate): array
+    public function milestoneAction(PortalActor $current, int $project, int $milestone, string $action, DesignPlanning $planning, Closure $validate): array
     {
         abort_unless($current->state === PortalAccessState::Completed && ($action === 'estimate' || $this->leader($current)), 403);
         $work = $this->work($project, lock: true);
