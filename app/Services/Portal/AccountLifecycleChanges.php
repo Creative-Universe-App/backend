@@ -227,4 +227,54 @@ final class AccountLifecycleChanges
         $data = $validate();
         $this->transferOwn($current->user->id, $data);
     }
+
+    public function assessmentHrd(PortalActor $current, int $account, Closure $validate): void
+    {
+        abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
+        [$actor, $target] = $this->access->managedAccount($current, $account);
+        abort_unless($target->role === PortalRole::Member->value && $target->access_enabled && $this->access->restriction($account) === null, 409);
+        $grant = $validate();
+        $active = $this->access->activeHrdGrant($account);
+        if ($active->exists() === $grant) {
+            return;
+        }
+        if ($grant) {
+            DB::table('user_permissions')->insert([
+                'user_id' => $account, 'permission' => PortalAccountAccess::HRD_ASSESSMENT,
+                'granted_by_user_id' => $actor, 'granted_at' => now(),
+            ]);
+        } else {
+            $active->update(['ended_at' => now()]);
+        }
+        $this->access->auditAdministration($account, $actor, $grant ? 'permission_granted' : 'permission_revoked', [
+            'permission' => PortalAccountAccess::HRD_ASSESSMENT,
+        ]);
+    }
+
+    public function correctMemberName(PortalActor $current, int $account, Closure $validate): void
+    {
+        abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
+        [$actor, $target] = $this->access->managedAccount($current, $account);
+        abort_unless($target->role === PortalRole::Member->value && $target->access_enabled && $this->access->restriction($account) === null, 409);
+        $data = $validate();
+        $previous = DB::table('users')->where('id', $account)->value('name');
+        if ($previous === $data['name']) {
+            return;
+        }
+        DB::table('users')->where('id', $account)->update(['name' => $data['name'], 'updated_at' => now()]);
+        $this->access->auditAdministration($account, $actor, 'member_name_corrected', [
+            'name' => ['before' => $previous, 'after' => $data['name']],
+        ], $data['reason']);
+    }
+
+    public function revokeSessions(PortalActor $current, int $account, Closure $validate): void
+    {
+        abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
+        [$actor] = $this->access->managedAccount($current, $account);
+        $data = $validate();
+        $revoked = $this->devices->revokeAllCredentials($account);
+        if ($revoked['devices_revoked'] > 0 || $revoked['tokens_revoked'] > 0) {
+            $this->access->auditAdministration($account, $actor, 'sessions_revoked', $revoked, $data['reason']);
+        }
+    }
 }

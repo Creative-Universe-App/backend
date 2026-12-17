@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Portal\Account;
 use App\Services\Portal\AccountAccessStatus;
 use App\Services\Portal\AccountLifecycleChanges;
 use App\Services\Portal\CreativeRoleGroups;
-use App\Services\Portal\DeviceSessionRegistry;
 use App\Services\Portal\PortalAccessState;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
@@ -20,7 +19,7 @@ use Illuminate\Validation\Rule;
 
 final class AccountLifecycleController
 {
-    public function __construct(private PortalSession $sessions, private PortalAccountAccess $access, private DeviceSessionRegistry $devices, private AccountLifecycleChanges $lifecycle) {}
+    public function __construct(private PortalSession $sessions, private PortalAccountAccess $access, private AccountLifecycleChanges $lifecycle) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -162,66 +161,28 @@ final class AccountLifecycleController
 
     public function assessmentHrd(Request $request, int $account): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
-            abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
-            [$actor, $target] = $this->access->managedAccount($current, $account);
-            abort_unless($target->role === PortalRole::Member->value && $target->access_enabled && $this->access->restriction($account) === null, 409);
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->lifecycle->assessmentHrd($actor, $account, function () use ($request): bool {
             $request->validate(['granted' => ['required', 'boolean']]);
-            $grant = $request->boolean('granted');
-            $active = $this->access->activeHrdGrant($account);
-            if ($active->exists() === $grant) {
-                return;
-            }
-            if ($grant) {
-                DB::table('user_permissions')->insert([
-                    'user_id' => $account, 'permission' => PortalAccountAccess::HRD_ASSESSMENT,
-                    'granted_by_user_id' => $actor, 'granted_at' => now(),
-                ]);
-            } else {
-                $active->update(['ended_at' => now()]);
-            }
-            $this->access->auditAdministration($account, $actor, $grant ? 'permission_granted' : 'permission_revoked', [
-                'permission' => PortalAccountAccess::HRD_ASSESSMENT,
-            ]);
-        });
+
+            return $request->boolean('granted');
+        }));
 
         return response()->noContent();
     }
 
     public function correctMemberName(Request $request, int $account): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
-            abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
-            [$actor, $target] = $this->access->managedAccount($current, $account);
-            abort_unless($target->role === PortalRole::Member->value && $target->access_enabled && $this->access->restriction($account) === null, 409);
-            $data = $request->validate([
-                'name' => ['required', 'string', 'max:150'],
-                'reason' => ['required', 'string', 'max:1000'],
-            ]);
-            $previous = DB::table('users')->where('id', $account)->value('name');
-            if ($previous === $data['name']) {
-                return;
-            }
-            DB::table('users')->where('id', $account)->update(['name' => $data['name'], 'updated_at' => now()]);
-            $this->access->auditAdministration($account, $actor, 'member_name_corrected', [
-                'name' => ['before' => $previous, 'after' => $data['name']],
-            ], $data['reason']);
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->lifecycle->correctMemberName($actor, $account, fn () => $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'reason' => ['required', 'string', 'max:1000'],
+        ])));
 
         return response()->noContent();
     }
 
     public function revokeSessions(Request $request, int $account): Response
     {
-        $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $account): void {
-            abort_unless($current->role === PortalRole::Admin && $current->provider === 'local', 403);
-            [$actor] = $this->access->managedAccount($current, $account);
-            $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
-            $revoked = $this->devices->revokeAllCredentials($account);
-            if ($revoked['devices_revoked'] > 0 || $revoked['tokens_revoked'] > 0) {
-                $this->access->auditAdministration($account, $actor, 'sessions_revoked', $revoked, $data['reason']);
-            }
-        });
+        $this->sessions->transactionAsActor($request, fn (PortalActor $actor) => $this->lifecycle->revokeSessions($actor, $account, fn () => $request->validate(['reason' => ['required', 'string', 'max:1000']])));
 
         return response()->noContent();
     }
