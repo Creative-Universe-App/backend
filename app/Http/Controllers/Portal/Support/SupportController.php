@@ -80,8 +80,11 @@ final class SupportController
 
     public function attachment(Request $request, int $ticket): Response
     {
-        $this->show($request, $ticket);
-        [$bytes, $filename] = $this->tickets->attachment($ticket);
+        [$bytes, $filename] = $this->tickets->attachment(
+            $this->sessions->currentActor($request),
+            $ticket,
+            fn (array $details) => response()->json($details),
+        );
 
         return response($bytes, 200, ['Content-Type' => 'application/octet-stream', 'X-Content-Type-Options' => 'nosniff'])
             ->withHeaders(['Content-Disposition' => HeaderUtils::makeDisposition('attachment', $filename, 'evidence')]);

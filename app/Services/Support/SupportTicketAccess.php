@@ -105,8 +105,10 @@ final class SupportTicketAccess
         return $result;
     }
 
-    public function attachment(int $ticket): array
+    public function attachment(PortalActor $actor, int $ticket, Closure $serializeDetails): array
     {
+        // Preserve the detail checks and serialization before reading a private file.
+        $serializeDetails($this->details($actor, $ticket));
         $file = DB::table('support_ticket_files')->where('ticket_id', $ticket)->first();
         abort_if($file === null, 404);
         $bytes = base64_decode($file->encoded_contents, true);
