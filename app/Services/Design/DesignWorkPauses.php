@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 
 final class DesignWorkPauses
 {
-    public function __construct(private PortalDesignTimer $timer) {}
+    public function __construct(private DesignTimer $timer) {}
 
     public function decide(int $design, int $pause, object $task, array $current, array $input): object
     {

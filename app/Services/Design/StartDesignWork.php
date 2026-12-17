@@ -10,7 +10,7 @@ final class StartDesignWork
     public function __construct(
         private PortalDesignRequestAccess $access,
         private PortalDesignPlanning $planning,
-        private PortalDesignTimer $timer,
+        private DesignTimer $timer,
     ) {}
 
     public function start(array $current, int $design): object

@@ -11,7 +11,7 @@ final class DesignOutputs
 {
     public function __construct(
         private PortalDesignRequestAccess $access,
-        private PortalDesignTimer $timer,
+        private DesignTimer $timer,
         private DesignOutputReviews $reviews,
     ) {}
 
