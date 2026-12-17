@@ -2,6 +2,7 @@
 
 namespace App\Services\Design;
 
+use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccessState;
 use App\Services\Portal\PortalAccountAccess;
 use App\Services\Portal\PortalActor;
@@ -140,5 +141,17 @@ final class PortalDesignRequestAccess
             });
 
         return $versions;
+    }
+
+    public function readable(PortalActor $current, int $design): object
+    {
+        abort_unless($current->state === PortalAccessState::Completed, 403);
+        if (in_array($current->roleValue(), [PortalRole::Admin->value, ...CreativeRoleGroups::CREATIVE_LEADERS], true)) {
+            return $this->task($design);
+        }
+        $row = $this->visible($current)->where('requests.id', $design)->first(['requests.*', 'drafts.user_id']);
+        abort_if($row === null, 404);
+
+        return $row;
     }
 }

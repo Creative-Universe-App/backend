@@ -3,14 +3,13 @@
 namespace App\Http\Controllers\Portal\ODCS\Design;
 
 use App\Services\Design\DesignOutputReviews;
+use App\Services\Design\DesignOutputs;
 use App\Services\Design\DesignRequestStatus;
 use App\Services\Design\DesignUrgency;
 use App\Services\Design\PortalDesignPlanning;
 use App\Services\Design\PortalDesignRequestAccess;
-use App\Services\Design\PortalDesignTimer;
 use App\Services\Design\ReassignDesignWork;
 use App\Services\Design\StartDesignWork;
-use App\Services\Portal\CreativeRoleGroups;
 use App\Services\Portal\PortalAccessState;
 use App\Services\Portal\PortalActor;
 use App\Services\Portal\PortalRole;
@@ -28,7 +27,7 @@ final class DesignWorkController
         private DesignOutputReviews $reviews,
         private PortalDesignRequestAccess $access,
         private PortalDesignPlanning $planning,
-        private PortalDesignTimer $timer,
+        private DesignOutputs $outputs,
         private StartDesignWork $startWork,
         private DesignUrgency $urgency,
     ) {}
@@ -65,40 +64,11 @@ final class DesignWorkController
 
     public function submitOutput(Request $request, int $design): JsonResponse
     {
-        return $this->sessions->transactionAsActor($request, function (PortalActor $current) use ($request, $design): JsonResponse {
-            $task = $this->access->lockAssignedTask($current, $design);
-            $input = $request->validate(['key' => ['required', 'uuid'], 'output' => ['required', 'string', 'max:10000'],
-                'file' => ['sometimes', 'required', 'file', 'max:10240', 'mimes:png,jpg,jpeg,webp,pdf,txt']]);
-            $file = $input['file'] ?? null;
-            $bytes = $file?->getContent();
-            $filename = $file === null ? null : substr(preg_replace('/[^a-zA-Z0-9_.-]/', '_', $file->getClientOriginalName()), 0, 180);
-            $key = strtolower($input['key']);
-            $outputs = DB::table('design_outputs')->where('design_request_id', $design);
-            $existing = (clone $outputs)->where('submit_key', $key)->lockForUpdate()->first();
-            if ($existing !== null) {
-                abort_unless($existing->author_id === $task->designer_id && $existing->output === $input['output'], 409);
-                $saved = DB::table('design_output_files')->where(['design_request_id' => $design, 'version' => $existing->version])->first();
-                abort_unless($file === null ? $saved === null : $saved !== null && $saved->filename === $filename && hash_equals($saved->content_hash, hash('sha256', $bytes)), 409);
+        return $this->sessions->transactionAsActor($request, function (PortalActor $actor) use ($request, $design): JsonResponse {
+            [$task, $version, $created] = $this->outputs->submit($actor, $design, fn () => $request->validate(['key' => ['required', 'uuid'], 'output' => ['required', 'string', 'max:10000'],
+                'file' => ['sometimes', 'required', 'file', 'max:10240', 'mimes:png,jpg,jpeg,webp,pdf,txt']]));
 
-                return $this->state($task, $existing->version);
-            }
-            abort_unless($task->status === DesignRequestStatus::Working->value, 409);
-            $active = DB::table('design_work_sessions')->where(['design_request_id' => $design, 'active_designer_id' => $task->designer_id])->lockForUpdate()->first();
-            abort_if($active === null, 409);
-            $version = 1 + (int) $outputs->orderByDesc('version')->lockForUpdate()->value('version');
-            $at = now();
-            DB::table('design_outputs')->insert([
-                'design_request_id' => $design, 'version' => $version, 'author_id' => $task->designer_id,
-                'submit_key' => $key, 'output' => $input['output'], 'submitted_at' => $at,
-            ]);
-            if ($file !== null) {
-                DB::table('design_output_files')->insert(['design_request_id' => $design, 'version' => $version, 'filename' => $filename,
-                    'content_hash' => hash('sha256', $bytes), 'contents' => base64_encode($bytes)]);
-            }
-            $this->timer->stop($active->id, 'output_submitted');
-            DB::table('design_requests')->where('id', $design)->update(['status' => DesignRequestStatus::SpvReview->value]);
-
-            return $this->state($this->access->task($design), $version, 201);
+            return $this->state($task, $version, $created ? 201 : 200);
         });
     }
 
@@ -179,68 +149,24 @@ final class DesignWorkController
 
     public function outputFile(Request $request, int $design, int $version): Response
     {
-        $current = $this->sessions->currentActor($request);
-        $task = $this->readable($current, $design);
-        $key = ['design_request_id' => $design, 'version' => $version];
-        if ($task->user_id === $current->user->id) {
-            abort_unless(DB::table('design_output_reviews')->where($key)->where('decision', 'approve')->exists(), 404);
-        }
-        $file = DB::table('design_output_files')->where($key)->first();
-        abort_if($file === null, 404);
-        $bytes = base64_decode($file->contents, true);
-        abort_unless(is_string($bytes) && hash_equals($file->content_hash, hash('sha256', $bytes)), 404);
+        [$bytes, $filename] = $this->outputs->file($this->sessions->currentActor($request), $design, $version);
 
-        return response($bytes, 200, ['Content-Type' => 'application/octet-stream', 'Content-Disposition' => 'attachment; filename="'.$file->filename.'"',
+        return response($bytes, 200, ['Content-Type' => 'application/octet-stream', 'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function outputs(Request $request, int $design): JsonResponse
     {
-        $current = $this->sessions->currentActor($request);
-        $task = $this->readable($current, $design);
-        $outputs = DB::table('design_outputs as outputs')->where('outputs.design_request_id', $design)
-            ->leftJoin('design_output_reviews as reviews', fn ($join) => $join->on('reviews.design_request_id', '=', 'outputs.design_request_id')
-                ->on('reviews.version', '=', 'outputs.version'))
-            ->leftJoin('design_orderer_reviews as orderer', fn ($join) => $join->on('orderer.design_request_id', '=', 'outputs.design_request_id')
-                ->on('orderer.version', '=', 'outputs.version'))
-            ->leftJoin('design_revision_work as revisions', fn ($join) => $join->on('revisions.design_request_id', '=', 'outputs.design_request_id')
-                ->on('revisions.version', '=', 'outputs.version'));
-        if ($current->user->id === $task->user_id) {
-            $outputs->where('reviews.decision', 'approve');
-        }
-
-        return response()->json($outputs->orderByDesc('outputs.version')->paginate(25, [
-            'outputs.version', 'outputs.author_id', 'outputs.output', 'outputs.submitted_at',
-            'reviews.decision', 'reviews.reviewed_at',
-            'orderer.decision as orderer_decision', 'orderer.revision_kind', 'orderer.reason as orderer_reason',
-            'orderer.outcome as orderer_outcome', 'orderer.reviewed_at as orderer_reviewed_at',
-            'revisions.estimated_minutes', 'revisions.estimated_date', 'revisions.resolved_output_version',
-        ])->through(function (object $output): object {
-            $output->orderer_due_at = $output->decision === 'approve' ? $this->reviews->ordererDeadline($output->reviewed_at)->toDateTimeString() : null;
-
-            return $output;
-        }));
+        return response()->json($this->outputs->visible($this->sessions->currentActor($request), $design));
     }
 
     public function timing(Request $request, int $design): JsonResponse
     {
-        $task = $this->readable($this->sessions->currentActor($request), $design);
+        $task = $this->access->readable($this->sessions->currentActor($request), $design);
         $sessions = DB::table('design_work_sessions')->where('design_request_id', $design)->orderByDesc('id')
             ->paginate(25, ['id', 'designer_id', 'kind', 'started_at', 'ended_at', 'end_reason', 'trigger_design_id', 'revision_id']);
 
         return response()->json($this->fields($task) + ['work_sessions' => $sessions]);
-    }
-
-    private function readable(PortalActor $current, int $design): object
-    {
-        abort_unless($current->state === PortalAccessState::Completed, 403);
-        if (in_array($current->roleValue(), [PortalRole::Admin->value, ...CreativeRoleGroups::CREATIVE_LEADERS], true)) {
-            return $this->access->task($design);
-        }
-        $row = $this->access->visible($current)->where('requests.id', $design)->first(['requests.*', 'drafts.user_id']);
-        abort_if($row === null, 404);
-
-        return $row;
     }
 
     private function state(object $task, ?int $version = null, int $status = 200): JsonResponse
