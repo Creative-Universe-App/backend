@@ -81,6 +81,8 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                // Match MySQL 8's explicit TIMESTAMP defaults on older MariaDB servers.
+                Mysql::ATTR_INIT_COMMAND => 'SET SESSION explicit_defaults_for_timestamp = ON',
             ]) : [],
         ],
 

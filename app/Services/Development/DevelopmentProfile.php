@@ -14,13 +14,15 @@ final class DevelopmentProfile
 
     public static function mysqlPortalLoginEnabled(): bool
     {
+        $connection = config('database.default');
+
         return app()->environment('local')
             && config('app.development_portal') === true
             && config('app.development_mysql_login') === true
-            && config('database.default') === 'mysql'
-            && config('database.connections.mysql.driver') === 'mysql'
-            && in_array(config('database.connections.mysql.host'), ['localhost', '127.0.0.1', '::1'], true)
+            && in_array($connection, ['mysql', 'mariadb'], true)
+            && config("database.connections.{$connection}.driver") === $connection
+            && in_array(config("database.connections.{$connection}.host"), ['localhost', '127.0.0.1', '::1'], true)
             && config('session.driver') === 'database'
-            && in_array(config('session.connection'), [null, 'mysql'], true);
+            && in_array(config('session.connection'), [null, $connection], true);
     }
 }

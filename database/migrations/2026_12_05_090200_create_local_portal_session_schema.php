@@ -10,8 +10,8 @@ return new class extends Migration
     public function up(): void
     {
         $driver = DB::connection()->getDriverName();
-        if (! in_array($driver, ['sqlite', 'mysql'], true)) {
-            throw new LogicException('Portal session schema requires SQLite or MySQL with enforced CHECK constraints.');
+        if (! in_array($driver, ['sqlite', 'mysql', 'mariadb'], true)) {
+            throw new LogicException('Portal session schema requires SQLite, MySQL, or MariaDB with enforced CHECK constraints.');
         }
 
         Schema::create('user_roles', function (Blueprint $table) {
@@ -20,7 +20,7 @@ return new class extends Migration
             $table->boolean('access_enabled')->default(false);
         });
 
-        if ($driver === 'mysql') {
+        if ($driver !== 'sqlite') {
             $this->createMysqlDeviceRegistry();
         } else {
             DB::statement(<<<'SQL'
@@ -52,12 +52,13 @@ return new class extends Migration
 
     private function createMysqlDeviceRegistry(): void
     {
-        Schema::create('account_device_sessions', function (Blueprint $table) {
+        $collation = DB::connection()->isMaria() ? 'utf8mb4_nopad_bin' : 'utf8mb4_0900_bin';
+        Schema::create('account_device_sessions', function (Blueprint $table) use ($collation) {
             $table->id();
             $table->foreignId('user_id')->constrained();
-            // A string lets MySQL reject invalid slot values before integer coercion.
-            $table->string('slot', 8)->nullable()->collation('utf8mb4_0900_bin');
-            $table->char('token_hash', 64)->unique()->collation('utf8mb4_0900_bin');
+            // A string lets the CHECK constraint reject invalid slot values before integer coercion.
+            $table->string('slot', 8)->nullable()->collation($collation);
+            $table->char('token_hash', 64)->unique()->collation($collation);
             $table->string('provider', 20);
             $table->string('device_label', 80);
             $table->dateTime('created_at');

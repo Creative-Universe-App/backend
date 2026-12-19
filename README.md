@@ -61,10 +61,14 @@ Untuk PHP lokal, pastikan `upload_max_filesize = 5M` dan `post_max_size = 8M`
 atau lebih besar agar seluruh permintaan multipart muat. Jalankan `php --ini`
 untuk melihat lokasi konfigurasi aktif, lalu mulai ulang backend setelah mengubahnya.
 
-**Login Portal dengan MySQL lokal.** Jalankan Laravel pada loopback dan setel
+**Login Portal dengan MySQL atau MariaDB.** Jalankan Laravel pada loopback dan setel
 `CU_DEVELOPMENT_PORTAL=true` serta `CU_DEVELOPMENT_MYSQL_LOGIN=true` di `.env`.
-Profil ini memerlukan MySQL loopback, `APP_KEY`, dan sesi database pada koneksi
-MySQL. Opt-in MySQL berlaku untuk CSRF, login, pemeriksaan sesi, logout, onboarding,
+Profil ini memerlukan koneksi database loopback, `APP_KEY`, dan sesi database pada
+koneksi yang sama. Untuk MariaDB 10.5.29 di cPanel melalui tunnel SSH, gunakan
+`DB_CONNECTION=mariadb`, `DB_HOST=127.0.0.1`, dan `DB_PORT` sesuai port lokal
+tunnel. Driver MariaDB menetapkan default timestamp secara eksplisit. Skema
+memakai kolasi `utf8mb4_nopad_bin` dan mensyaratkan pemeriksaan `CHECK` aktif.
+Opt-in ini berlaku untuk CSRF, login, pemeriksaan sesi, logout, onboarding,
 API persetujuan Creative yang tetap memeriksa izin reviewer, dan pengaturan akun
 sendiri (`/api/portal/account`). Perubahan sandi Admin lokal yang diprovisi
 tetap memerlukan `CU_DEVELOPMENT_PASSWORD_CHANGE=true`. Onboarding memakai
@@ -92,7 +96,7 @@ sandi khusus, gunakan `php artisan dev:provision-portal-accounts`.
 
 Adapter HTTP Doran memakai `DORAN_API_URL` dan `DORAN_API_KEY` dari `.env`.
 Setel `DORAN_API_SUBJECT_FIELD` ke path JSON ID akun permanen yang dikonfirmasi
-pemilik API. Profil MySQL selalu memilih adapter HTTP dan mengembalikan
+pemilik API. Profil MySQL dan MariaDB selalu memilih adapter HTTP dan mengembalikan
 `doran_unavailable` jika konfigurasi Doran belum lengkap. Profil SQLite
 development masih dapat memakai adapter sintetis. Format request mengikuti
 kode legacy, yang mengirim key dalam query dan body form URL-encoded. Perlakukan URL request

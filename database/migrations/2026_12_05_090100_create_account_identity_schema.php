@@ -21,7 +21,7 @@ return new class extends Migration
             $table->timestamp('last_login_at')->nullable();
         });
 
-        if (DB::connection()->getDriverName() === 'mysql') {
+        if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
             $this->createMysqlIdentities();
         } else {
             // SQLite needs the credential CHECK constraints in the CREATE TABLE statement.
@@ -63,8 +63,9 @@ return new class extends Migration
 
     private function createMysqlIdentities(): void
     {
-        Schema::create('auth_identities', function (Blueprint $table) {
-            $table->collation('utf8mb4_0900_bin');
+        $collation = DB::connection()->isMaria() ? 'utf8mb4_nopad_bin' : 'utf8mb4_0900_bin';
+        Schema::create('auth_identities', function (Blueprint $table) use ($collation) {
+            $table->collation($collation);
             $table->id();
             $table->foreignId('user_id')->constrained();
             $table->string('provider', 20);
@@ -87,12 +88,17 @@ return new class extends Migration
     {
         $connection = DB::connection();
         $driver = $connection->getDriverName();
-        if (! in_array($driver, ['sqlite', 'mysql'], true)) {
-            throw new LogicException('Account schema requires SQLite or MySQL with enforced CHECK constraints and utf8mb4_0900_bin.');
+        if (! in_array($driver, ['sqlite', 'mysql', 'mariadb'], true)) {
+            throw new LogicException('Account schema requires SQLite, MySQL, or MariaDB with enforced CHECK constraints.');
         }
-        if ($driver === 'mysql') {
-            $version = (string) $connection->getPdo()->getAttribute(PDO::ATTR_SERVER_VERSION);
-            if (version_compare($version, '8.0.17', '<') || str_contains(strtolower($version), 'mariadb')) {
+        if ($driver !== 'sqlite') {
+            $version = $connection->getServerVersion();
+            if ($connection->isMaria()) {
+                if (version_compare($version, '10.5.29', '<')
+                    || (int) $connection->selectOne('SELECT @@SESSION.check_constraint_checks AS enabled')->enabled !== 1) {
+                    throw new LogicException('Account schema requires MariaDB 10.5.29 or later with CHECK constraints enabled.');
+                }
+            } elseif (version_compare($version, '8.0.17', '<')) {
                 throw new LogicException('Account schema requires MySQL 8.0.17 or later for enforced CHECK constraints and utf8mb4_0900_bin.');
             }
         }

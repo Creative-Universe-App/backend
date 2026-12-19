@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Portal\Auth;
 
+use App\Services\Development\DevelopmentProfile;
 use Database\Seeders\DevAccountSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,6 +14,30 @@ use Tests\TestCase;
 class DevelopmentPortalLoginTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_mariadb_portal_profile_requires_loopback_and_matching_session_connection(): void
+    {
+        $this->enablePortal();
+        $originalConnection = config('database.default');
+        config([
+            'app.development_mysql_login' => true,
+            'database.default' => 'mariadb',
+            'database.connections.mariadb.host' => '127.0.0.1',
+            'session.connection' => 'mariadb',
+        ]);
+
+        try {
+            $this->assertTrue(DevelopmentProfile::mysqlPortalLoginEnabled());
+
+            config(['session.connection' => 'mysql']);
+            $this->assertFalse(DevelopmentProfile::mysqlPortalLoginEnabled());
+
+            config(['session.connection' => null, 'database.connections.mariadb.host' => 'db.example.test']);
+            $this->assertFalse(DevelopmentProfile::mysqlPortalLoginEnabled());
+        } finally {
+            config(['database.default' => $originalConnection]);
+        }
+    }
 
     public function test_local_portal_fixtures_sign_in_with_their_own_role(): void
     {

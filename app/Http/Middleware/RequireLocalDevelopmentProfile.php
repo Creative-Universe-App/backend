@@ -22,7 +22,7 @@ class RequireLocalDevelopmentProfile
         abort_unless((DevelopmentProfile::sqliteAdminEnabled() || $mysqlPortal)
             && ($feature === null || config($feature) === true)
             && config('session.driver') === 'database'
-            && in_array(config('session.connection'), [null, $mysqlPortal ? 'mysql' : 'sqlite'], true)
+            && in_array(config('session.connection'), [null, $mysqlPortal ? config('database.default') : 'sqlite'], true)
             && in_array($request->server('REMOTE_ADDR'), ['127.0.0.1', '::1'], true)
             && in_array($request->getHost(), ['localhost', '127.0.0.1', '[::1]'], true), 404);
 
