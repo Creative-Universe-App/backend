@@ -1,7 +1,6 @@
 name: Deploy staging backend
 
 on:
-  workflow_dispatch:
   push:
     branches: [main]
 
@@ -13,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  package:
+  deploy:
     runs-on: ubuntu-24.04
     steps:
       - name: Check out backend
@@ -36,7 +35,7 @@ jobs:
           php artisan key:generate --no-interaction
           php artisan test --compact
 
-      - name: Assemble staging package
+      - name: Build Laravel release
         run: |
           release_dir="$RUNNER_TEMP/stage"
           mkdir -p "$release_dir"
@@ -44,24 +43,15 @@ jobs:
             tar -xf - -C "$release_dir"
           composer --working-dir="$release_dir" install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader
           composer --working-dir="$release_dir" check-platform-reqs --no-dev
-          tar -czf "backend-stage-${GITHUB_SHA}.tar.gz" -C "$release_dir" .
-
-      - name: Save staging package
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: backend-stage
-          path: backend-stage-*.tar.gz
-          if-no-files-found: error
 
       - name: Sync Laravel files to cPanel
-        if: github.ref == 'refs/heads/main'
         env:
           STAGE_SFTP_KEY: ${{ secrets.STAGE_SFTP_KEY }}
         run: |
           : "${STAGE_SFTP_KEY:?Set the STAGE_SFTP_KEY repository secret}"
           umask 077
           ssh_dir="$(mktemp -d)"
-          trap 'rm -f "$ssh_dir/key"' EXIT
+          trap 'rm -rf -- "$ssh_dir"' EXIT
           printf '%s\n' "$STAGE_SFTP_KEY" | tr -d '\r' > "$ssh_dir/key"
           printf '%s\n' '103.196.146.185 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBME0tASbBwAuf87dfZkUQJXSslDhhw+BOo9RH+3X6uG' > "$ssh_dir/known_hosts"
 
