@@ -48,3 +48,30 @@ jobs:
           name: backend-stage
           path: backend-stage-*.tar.gz
           if-no-files-found: error
+
+
+      - name: Send staging package to cPanel
+        if: github.ref == 'refs/heads/main'
+        env:
+          STAGE_SFTP_KEY: ${{ secrets.STAGE_SFTP_KEY }}
+        run: |
+          : "${STAGE_SFTP_KEY:?Set the STAGE_SFTP_KEY repository secret}"
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir "$ssh_dir"' EXIT
+          printf '%s\n' "$STAGE_SFTP_KEY" | tr -d '\r' > "$ssh_dir/key"
+          printf '%s\n' '103.196.146.185 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBME0tASbBwAuf87dfZkUQJXSslDhhw+BOo9RH+3X6uG' > "$ssh_dir/known_hosts"
+
+          archive="backend-stage-${GITHUB_SHA}.tar.gz"
+          target="backend-stage-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
+          partial=".$target.part"
+          test -s "$archive"
+
+          sftp -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -i "$ssh_dir/key" -P 22 -b - creativedoran@103.196.146.185 <<EOF
+          cd /home/creativedoran/stage
+          put "$archive" "$partial"
+          rename "$partial" "$target"
+          ls -l "$target"
+          EOF
