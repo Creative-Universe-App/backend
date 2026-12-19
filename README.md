@@ -200,3 +200,8 @@ Gunakan `SESSION_DRIVER=database`, `SESSION_PATH=/`, `SESSION_DOMAIN=null`,
 dan `SESSION_SECURE_COOKIE=true` untuk sesi pada origin preview HTTPS.
 Verifikasi `GET /stage/api/portal/csrf` merespons `404` tanpa token dan
 `204` dengan token. Uji login, reload Account, dan logout melalui frontend.
+
+`GET /stage/api/development-status.php` memakai token gateway yang sama dan
+hanya tersedia pada profil staging melalui HTTPS. Endpoint memanggil
+`migrate:status` untuk melaporkan apakah ada migrasi tertunda dan mengembalikan
+jumlah identitas login lokal jika tabelnya tersedia.

@@ -10,6 +10,26 @@ use Tests\TestCase;
 
 class LocalDevelopmentProfileTest extends TestCase
 {
+    public function test_staging_database_status_requires_gateway_and_reports_migrations(): void
+    {
+        $this->artisan('migrate')->assertSuccessful();
+        $this->app->instance('env', 'staging');
+        $token = str_repeat('a', 64);
+        config(['app.staging_portal_gateway_token' => $token]);
+
+        $url = 'https://staging.example.test/api/development-status.php';
+        $headers = ['X-CU-Staging-Gateway' => $token];
+
+        $this->getJson($url)->assertNotFound();
+        $this->getJson($url, $headers)->assertOk()->assertExactJson([
+            'migration_status' => 'up_to_date',
+            'local_account_count' => 0,
+        ]);
+
+        $this->app->instance('env', 'production');
+        $this->getJson($url, $headers)->assertNotFound();
+    }
+
     public function test_staging_gateway_only_allows_selected_portal_routes_over_https(): void
     {
         $this->app->instance('env', 'staging');
