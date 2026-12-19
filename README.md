@@ -172,3 +172,6 @@ vendor/bin/phpunit --do-not-cache-result tests/Integration/MySql/WorkflowContent
 ## Target cPanel
 
 Rilis terpadu memakai Laravel sebagai struktur paket dan hasil static export Next.js di `public/`. Document root host mengarah ke direktori `public/` paket yang telah dirakit. Persyaratan runtime, routing, engine, smoke dan restore mengikuti [gerbang cPanel](../docs/feasibility/CPANEL_COMPATIBILITY.md#mandatory-hosting-requirements-dan-checklist-verifikasi) dan [Backend Production Readiness](../docs/feasibility/BACKEND_PRODUCTION_READINESS.md#p0--gerbang-rilis). Bukti SQLite lokal berlaku untuk development dan testing.
+
+
+Workflow [staging](.github/workflows/stage-build.yml) menjalankan tes, merakit Laravel dengan dependensi production, dan menyinkronkan file aplikasi ke satu direktori `/home/creativedoran/stage` lewat SFTP. Konfigurasi `.env` dan data `storage/` dikelola di server. Arsip build tersimpan di GitHub Actions.

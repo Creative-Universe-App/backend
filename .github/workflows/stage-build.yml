@@ -1,9 +1,13 @@
-name: Build staging package
+name: Deploy staging backend
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
+
+concurrency:
+  group: backend-stage
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -49,8 +53,7 @@ jobs:
           path: backend-stage-*.tar.gz
           if-no-files-found: error
 
-
-      - name: Send staging package to cPanel
+      - name: Sync Laravel files to cPanel
         if: github.ref == 'refs/heads/main'
         env:
           STAGE_SFTP_KEY: ${{ secrets.STAGE_SFTP_KEY }}
@@ -58,20 +61,46 @@ jobs:
           : "${STAGE_SFTP_KEY:?Set the STAGE_SFTP_KEY repository secret}"
           umask 077
           ssh_dir="$(mktemp -d)"
-          trap 'rm -f "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir "$ssh_dir"' EXIT
+          trap 'rm -f "$ssh_dir/key"' EXIT
           printf '%s\n' "$STAGE_SFTP_KEY" | tr -d '\r' > "$ssh_dir/key"
           printf '%s\n' '103.196.146.185 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBME0tASbBwAuf87dfZkUQJXSslDhhw+BOo9RH+3X6uG' > "$ssh_dir/known_hosts"
 
-          archive="backend-stage-${GITHUB_SHA}.tar.gz"
-          target="backend-stage-${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.tar.gz"
-          partial=".$target.part"
-          test -s "$archive"
+          curl --fail --silent --show-error --retry 2 \
+            https://downloads.rclone.org/v1.76.1/rclone-v1.76.1-linux-amd64.zip \
+            -o "$ssh_dir/rclone.zip"
+          printf '%s  %s\n' '76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31' "$ssh_dir/rclone.zip" |
+            sha256sum --check --status
+          unzip -p "$ssh_dir/rclone.zip" rclone-v1.76.1-linux-amd64/rclone > "$ssh_dir/rclone"
+          chmod 700 "$ssh_dir/rclone"
 
-          sftp -o BatchMode=yes -o ConnectTimeout=15 -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
-            -i "$ssh_dir/key" -P 22 -b - creativedoran@103.196.146.185 <<EOF
-          cd /home/creativedoran/stage
-          put "$archive" "$partial"
-          rename "$partial" "$target"
-          ls -l "$target"
+          export RCLONE_CONFIG_CPANEL_TYPE=sftp
+          export RCLONE_CONFIG_CPANEL_HOST=103.196.146.185
+          export RCLONE_CONFIG_CPANEL_USER=creativedoran
+          export RCLONE_CONFIG_CPANEL_KEY_FILE="$ssh_dir/key"
+          export RCLONE_CONFIG_CPANEL_KNOWN_HOSTS_FILE="$ssh_dir/known_hosts"
+          export RCLONE_CONFIG_CPANEL_SHELL_TYPE=none
+          export RCLONE_CONFIG_CPANEL_HOST_KEY_ALGORITHMS=ssh-ed25519
+
+          destination="cpanel:/home/creativedoran/stage"
+          rclone="$ssh_dir/rclone"
+          test "$("$rclone" lsf "$destination" --files-only --include '/.env')" = ".env"
+
+          # Sync application files only. Keep the server's environment and writable storage.
+          cat > "$ssh_dir/filters" <<'EOF'
+          - /public/storage
+          - /public/storage/**
+          + /app/**
+          + /artisan
+          + /bootstrap/**
+          + /composer.json
+          + /composer.lock
+          + /config/**
+          + /database/**
+          + /public/**
+          + /routes/**
+          + /vendor/**
+          - **
           EOF
+          "$rclone" sync "$RUNNER_TEMP/stage" "$destination" \
+            --filter-from "$ssh_dir/filters" --ignore-times --delete-after \
+            --transfers 4 --checkers 4 --contimeout 15s --timeout 2m
