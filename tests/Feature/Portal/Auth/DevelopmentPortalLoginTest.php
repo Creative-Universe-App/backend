@@ -53,6 +53,21 @@ class DevelopmentPortalLoginTest extends TestCase
         }
     }
 
+    public function test_successful_portal_auth_responses_report_laravel_timing(): void
+    {
+        $this->enablePortal();
+        $this->seed(DevAccountSeeder::class);
+
+        $this->getJson('/api/portal/session')->assertUnauthorized()->assertHeaderMissing('Server-Timing');
+        $csrf = $this->getJson('/api/portal/csrf')->assertNoContent();
+        $login = $this->postJson('/api/portal/login', ['username' => 'root', 'password' => 'admin'])->assertOk();
+        $session = $this->getJson('/api/portal/session')->assertOk();
+
+        foreach ([$csrf, $login, $session] as $response) {
+            $this->assertMatchesRegularExpression('/^laravel;dur=\d+\.\d$/', $response->headers->get('Server-Timing', ''));
+        }
+    }
+
     public function test_development_account_seeder_rejects_production(): void
     {
         $this->enablePortal();
