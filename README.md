@@ -206,6 +206,8 @@ menyertakan `laravel` dan `portal_db` di `Server-Timing`. Target saat ini di baw
 500 ms untuk Laravel, dengan 300 ms sebagai sasaran berikutnya. `portal_db`
 menunjukkan waktu kueri pada koneksi database default. Bandingkan kedua metrik
 dengan waktu upstream gateway dan waktu browser untuk melokalisasi jeda.
+POST login juga memisahkan waktu kueri untuk pencarian akun, reservasi perangkat,
+dan pembukaan sesi di controller.
 
 `GET /stage/api/development-status.php` memakai token gateway yang sama dan
 hanya tersedia pada profil staging melalui HTTPS. Endpoint memanggil

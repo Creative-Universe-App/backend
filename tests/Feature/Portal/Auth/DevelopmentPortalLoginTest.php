@@ -3,12 +3,14 @@
 namespace Tests\Feature\Portal\Auth;
 
 use App\Services\Development\DevelopmentProfile;
+use App\Services\Portal\DeviceSessionRegistry;
 use Database\Seeders\DevAccountSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class DevelopmentPortalLoginTest extends TestCase
@@ -66,6 +68,31 @@ class DevelopmentPortalLoginTest extends TestCase
         foreach ([$csrf, $login, $session] as $response) {
             $this->assertMatchesRegularExpression('/^laravel;dur=\d+\.\d, portal_db;dur=\d+\.\d$/', $response->headers->get('Server-Timing', ''));
         }
+        $timings = implode(', ', $login->headers->all('Server-Timing'));
+        $this->assertMatchesRegularExpression('/portal_lookup_db;dur=\d+\.\d/', $timings);
+        $this->assertMatchesRegularExpression('/portal_reservation_db;dur=\d+\.\d/', $timings);
+        $this->assertMatchesRegularExpression('/portal_open_db;dur=\d+\.\d/', $timings);
+    }
+
+    public function test_fixture_cannot_reserve_a_device_with_a_stale_credential(): void
+    {
+        $this->enablePortal();
+        $this->seed(DevAccountSeeder::class);
+        $identity = DB::table('auth_identities')->where('username', 'root')->first();
+        DB::table('auth_identities')->where('id', $identity->id)->update(['password_hash' => Hash::make('fixture-rotated')]);
+
+        try {
+            app(DeviceSessionRegistry::class)->reserve(
+                $identity->user_id, 'stale-fixture-token', 'Fixture', null,
+                [$identity->id, $identity->password_hash], portalFixture: true,
+            );
+            $this->fail('Stale fixture credentials reserved a device.');
+        } catch (HttpException $error) {
+            $this->assertSame(401, $error->getStatusCode());
+        }
+
+        $this->assertDatabaseCount('account_device_sessions', 0);
+        $this->postJson('/api/portal/login', ['username' => 'root', 'password' => 'fixture-rotated'])->assertOk();
     }
 
     public function test_development_account_seeder_rejects_production(): void
