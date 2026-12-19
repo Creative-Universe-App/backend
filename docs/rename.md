@@ -185,3 +185,4 @@ app/Services/Design/DesignBriefs.php
 app/Services/Design/DesignTimer.php
 app/Services/Design/DesignPlanning.php
 app/Services/Design/DesignRequestAccess.php
+.cpanel.yml
