@@ -169,6 +169,15 @@ Suite utama memakai SQLite. Jalankan pemeriksaan dua koneksi MySQL dengan mengis
 vendor/bin/phpunit --do-not-cache-result tests/Integration/MySql/WorkflowContentionTest.php
 ```
 
+### Portal notifications
+
+`GET /api/portal/notifications` returns a paginated inbox and the unread count
+for the signed-in recipient. `POST /api/portal/notifications/{id}/read` marks
+the item read by default and accepts `{"read":false}` to mark it unread.
+`POST /api/portal/notifications/{id}/dismiss` hides the item for that recipient.
+Apply the migration adding `dismissed_at` before serving these endpoints.
+Existing recipients remain visible after migration.
+
 ## Target cPanel
 
 Rilis terpadu memakai Laravel sebagai struktur paket dan hasil static export Next.js di `public/`. Document root host mengarah ke direktori `public/` paket yang telah dirakit. Persyaratan runtime, routing, engine, smoke dan restore mengikuti [gerbang cPanel](../docs/feasibility/CPANEL_COMPATIBILITY.md#mandatory-hosting-requirements-dan-checklist-verifikasi) dan [Backend Production Readiness](../docs/feasibility/BACKEND_PRODUCTION_READINESS.md#p0--gerbang-rilis). Bukti SQLite lokal berlaku untuk development dan testing.

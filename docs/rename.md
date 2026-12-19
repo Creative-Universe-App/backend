@@ -189,3 +189,5 @@ app/Services/Design/DesignRequestAccess.php
 app/Http/Middleware/MeasurePortalAuth.php
 app/Services/Development/StagingDatabaseConnector.php
 app/Services/Development/StagingDatabaseSession.php
+
+database/migrations/2026_12_07_141100_add_dismissed_at_to_notification_recipients.php

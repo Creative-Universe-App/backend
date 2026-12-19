@@ -76,6 +76,10 @@ class LocalDevelopmentProfileTest extends TestCase
         $this->getJson("$base/csrf", ['X-CU-Staging-Gateway' => 'incorrect'])->assertNotFound();
         $this->getJson("$base/csrf", $headers)->assertNoContent()->assertCookie('XSRF-TOKEN');
         $this->getJson("$base/session", $headers)->assertUnauthorized();
+        $this->getJson("$base/notifications")->assertNotFound();
+        $this->getJson("$base/notifications", $headers)->assertUnauthorized();
+        $this->postJson("$base/notifications/1/dismiss", [], $headers)->assertStatus(419);
+
         $this->getJson("$base/accounts", $headers)->assertNotFound();
         $this->getJson('http://staging.example.test/api/portal/csrf', $headers)->assertNotFound();
 

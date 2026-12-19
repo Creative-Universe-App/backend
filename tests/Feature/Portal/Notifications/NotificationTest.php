@@ -28,6 +28,8 @@ class NotificationTest extends TestCase
         $spvApproval = $this->requestFrom('spv', 'GET', $inbox)->assertOk()->assertJsonPath('unread_count', 1)
             ->assertJsonPath('notifications.data.0.type', 'creative_application_approved')->json('notifications.data.0.id');
         $this->requestFrom('manager', 'POST', "$inbox/$spvApproval/read")->assertNotFound();
+        $this->requestFrom('manager', 'POST', "$inbox/$spvApproval/dismiss")->assertNotFound();
+
 
         $candidate = $this->submitCreative('candidate', 'employee-three');
         $notice = DB::table('notifications')->where('type', 'creative_application_submitted')->value('id');
@@ -43,6 +45,14 @@ class NotificationTest extends TestCase
         $this->requestFrom('spv', 'GET', $inbox)->assertOk()->assertJsonPath('unread_count', 2);
         $this->requestFrom('manager', 'POST', "$inbox/read-all")->assertNoContent();
         $this->requestFrom('manager', 'GET', $inbox)->assertOk()->assertJsonPath('unread_count', 0);
+        $this->requestFrom('spv', 'GET', $inbox)->assertOk()->assertJsonPath('unread_count', 2);
+        $this->requestFrom('manager', 'POST', "$inbox/$notice/read", ['read' => false])->assertNoContent();
+        $this->requestFrom('manager', 'GET', $inbox)->assertOk()->assertJsonPath('unread_count', 1);
+        $this->requestFrom('manager', 'POST', "$inbox/$notice/dismiss")->assertNoContent();
+        $this->requestFrom('manager', 'POST', "$inbox/$notice/dismiss")->assertNoContent();
+        $this->requestFrom('manager', 'GET', $inbox)->assertOk()
+            ->assertJsonPath('unread_count', 0)->assertJsonPath('notifications.total', 1);
+        $this->requestFrom('manager', 'POST', "$inbox/$notice/read", ['read' => false])->assertNotFound();
         $this->requestFrom('spv', 'GET', $inbox)->assertOk()->assertJsonPath('unread_count', 2);
 
         $this->approve('manager', $candidate, 'creative_designer')->assertOk();
