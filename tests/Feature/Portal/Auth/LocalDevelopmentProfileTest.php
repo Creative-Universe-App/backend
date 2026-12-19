@@ -5,6 +5,7 @@ namespace Tests\Feature\Portal\Auth;
 use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
@@ -31,6 +32,12 @@ class LocalDevelopmentProfileTest extends TestCase
         $this->postJson($url, $payload, $headers)->assertNoContent();
         $this->postJson($url, $payload, $headers)->assertNoContent();
         $this->assertSame(5, $identities->count());
+        $this->postJson($url, ['password' => 'admin', 'reset_password' => true], $headers)->assertNoContent();
+        $this->assertSame(5, $identities->count());
+        foreach ($identities->pluck('password_hash') as $hash) {
+            $this->assertTrue(Hash::check('admin', $hash));
+        }
+
 
         $this->app->instance('env', 'production');
         $this->postJson($url, $payload, $headers)->assertNotFound();

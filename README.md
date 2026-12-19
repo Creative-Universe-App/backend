@@ -209,8 +209,9 @@ jumlah identitas login lokal jika tabelnya tersedia.
 `POST /stage/api/development-seed.php` menjalankan provisioning lima akun
 sintetis Portal (`root`, `user`, `creative`, `manager`, `spv`) melalui HTTPS.
 Gunakan `CU_STAGING_PORTAL_GATEWAY_TOKEN` yang sudah digunakan Portal dan
-diagnostik, lalu kirim di header `X-CU-Staging-Gateway`. Kirim sandi acak
-16–72 byte untuk kelima akun dalam field `password` pada body JSON.
+diagnostik, lalu kirim di header `X-CU-Staging-Gateway`. Kirim sandi
+1–72 byte untuk kelima akun dalam field `password` pada body JSON.
 Respons sukses adalah `204`. Sandi kosong atau tidak valid menghasilkan `422`.
-Gunakan sandi yang sama saat mengulang request. Periksa jumlah akun melalui
+Gunakan sandi yang sama saat mengulang request. Untuk mengganti sandi akun
+fixture staging yang sudah ada, sertakan `reset_password: true` dalam body JSON. Periksa jumlah akun melalui
 endpoint diagnostik.
