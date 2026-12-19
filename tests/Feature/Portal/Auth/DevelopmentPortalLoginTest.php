@@ -64,7 +64,7 @@ class DevelopmentPortalLoginTest extends TestCase
         $session = $this->getJson('/api/portal/session')->assertOk();
 
         foreach ([$csrf, $login, $session] as $response) {
-            $this->assertMatchesRegularExpression('/^laravel;dur=\d+\.\d$/', $response->headers->get('Server-Timing', ''));
+            $this->assertMatchesRegularExpression('/^laravel;dur=\d+\.\d, portal_db;dur=\d+\.\d$/', $response->headers->get('Server-Timing', ''));
         }
     }
 

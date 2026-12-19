@@ -176,7 +176,7 @@ Rilis terpadu memakai Laravel sebagai struktur paket dan hasil static export Nex
 
 Setiap push ke `main` memicu workflow [staging](.github/workflows/stage-build.yml). Setelah tes lulus, workflow merakit Laravel beserta dependensi production dan memublikasikannya ke branch `main` repo publik `Creative-Universe-App/backend-release`. Inisialisasi repo rilis dengan README agar branch `main` tersedia, lalu beri repository secret `STAGE_RELEASE_TOKEN` akses Contents read/write hanya ke repo rilis.
 
-Di cPanel, checkout repo rilis di `/home/creativedoran/backend-release`. Gunakan **Update from Remote**, lalu **Deploy HEAD Commit** untuk [menyiapkan symlink](.cpanel.yml) dengan Bash dan GNU coreutils. Laravel berjalan langsung dari checkout. Setelah aktivasi pertama, **Update from Remote** langsung mengubah aplikasi yang dilayani. Publikasi GitHub otomatis, pembaruan cPanel masih manual.
+Di cPanel, checkout repo rilis di `/home/creativedoran/backend-release`. Gunakan **Update from Remote**, lalu **Deploy HEAD Commit** untuk [menyiapkan symlink](.cpanel.yml) dengan Bash dan GNU coreutils. Laravel berjalan langsung dari checkout. Setelah push backend, beri jeda awal 1–2 menit untuk GitHub Actions dan cron auto-pull staging, lalu verifikasi bahwa revisi baru sudah dilayani sebelum mengukur. Gunakan **Update from Remote** bila checkout yang dikelola secara manual perlu diperbarui.
 
 - Pertahankan `/home/creativedoran/stage`. Jika checkout belum memiliki `.env`, deploy menautkannya ke `stage/.env` di server. Jangan commit kredensial. Untuk memakai data lama, tetapkan `LARAVEL_STORAGE_PATH=/home/creativedoran/stage/storage` di `.env` server sebelum aktivasi dan pastikan direktori itu dapat ditulis. Tanpa pengaturan ini Laravel menggunakan storage checkout.
 - `public_html/stage` mengarah ke `/home/creativedoran/backend-release/public`. Deploy hanya mengganti symlink lama ke `/home/creativedoran/stage/public` atau membuat tautan yang belum ada. Pastikan aturan domain utama meneruskan `/stage/up` ke Laravel staging dan verifikasi HTTP 200.
@@ -202,9 +202,10 @@ Verifikasi `GET /stage/api/portal/csrf` merespons `404` tanpa token dan
 `204` dengan token. Uji login, reload Account, dan logout melalui frontend.
 
 Respons berhasil untuk CSRF, login, dan sesi pada profil development dan staging
-menyertakan `Server-Timing: laravel;dur=<ms>`. Gunakan pengukuran ini untuk target
-Laravel di bawah 300 ms. Selidiki durasi di atas 500 ms bersama waktu upstream
-gateway dan waktu yang diamati browser untuk melokalisasi jeda.
+menyertakan `laravel` dan `portal_db` di `Server-Timing`. Target saat ini di bawah
+500 ms untuk Laravel, dengan 300 ms sebagai sasaran berikutnya. `portal_db`
+menunjukkan waktu kueri pada koneksi database default. Bandingkan kedua metrik
+dengan waktu upstream gateway dan waktu browser untuk melokalisasi jeda.
 
 `GET /stage/api/development-status.php` memakai token gateway yang sama dan
 hanya tersedia pada profil staging melalui HTTPS. Endpoint memanggil
