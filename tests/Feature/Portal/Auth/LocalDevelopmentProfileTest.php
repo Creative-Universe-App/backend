@@ -4,12 +4,39 @@ namespace Tests\Feature\Portal\Auth;
 
 use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\TestCase;
 
 class LocalDevelopmentProfileTest extends TestCase
 {
+    public function test_staging_account_provisioning_requires_its_own_token_and_is_repeatable(): void
+    {
+        $this->artisan('migrate')->assertSuccessful();
+        $this->app->instance('env', 'staging');
+        $token = str_repeat('a', 64);
+        $gatewayToken = str_repeat('b', 64);
+        config([
+            'app.staging_portal_gateway_token' => $gatewayToken,
+            'app.staging_portal_provision_token' => $token,
+            'app.staging_portal_fixture_password' => 'temporary-test-passphrase',
+        ]);
+
+        $url = 'https://staging.example.test/api/development-seed.php';
+        $headers = ['X-CU-Staging-Provision' => $token];
+        $identities = DB::table('auth_identities')->where('provider', 'local');
+
+        $this->postJson($url, [], ['X-CU-Staging-Provision' => $gatewayToken])->assertNotFound();
+        $this->assertSame(0, $identities->count());
+        $this->postJson($url, [], $headers)->assertNoContent();
+        $this->postJson($url, [], $headers)->assertNoContent();
+        $this->assertSame(5, $identities->count());
+
+        $this->app->instance('env', 'production');
+        $this->postJson($url, [], $headers)->assertNotFound();
+    }
+
     public function test_staging_database_status_requires_gateway_and_reports_migrations(): void
     {
         $this->artisan('migrate')->assertSuccessful();

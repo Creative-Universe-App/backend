@@ -205,3 +205,12 @@ Verifikasi `GET /stage/api/portal/csrf` merespons `404` tanpa token dan
 hanya tersedia pada profil staging melalui HTTPS. Endpoint memanggil
 `migrate:status` untuk melaporkan apakah ada migrasi tertunda dan mengembalikan
 jumlah identitas login lokal jika tabelnya tersedia.
+
+`POST /stage/api/development-seed.php` menjalankan provisioning lima akun
+sintetis Portal (`root`, `user`, `creative`, `manager`, `spv`) melalui HTTPS.
+Simpan token acak khusus pada `CU_STAGING_PORTAL_PROVISION_TOKEN` di cPanel dan
+di secret Cloud, lalu kirim di header `X-CU-Staging-Provision`. Simpan sandi
+acak 16–72 byte untuk akun tersebut pada `CU_STAGING_PORTAL_FIXTURE_PASSWORD`
+di cPanel. Panggil endpoint dengan body kosong. Respons sukses adalah `204`.
+Gunakan endpoint diagnostik untuk memeriksa jumlah akun. Cabut token
+provisioning dari konfigurasi setelah selesai dan perbarui cache jika aktif.

@@ -12,7 +12,8 @@ class RequireLocalDevelopmentProfile
     public function handle(Request $request, Closure $next, ?string $feature = null): Response
     {
         abort_unless($this->allowsStagingPortal($request, $feature)
-            || ($feature !== 'staging.database_status' && $this->allowsLocalDevelopment($request, $feature)), 404);
+            || (! in_array($feature, ['staging.database_status', 'staging.provision_accounts'], true)
+                && $this->allowsLocalDevelopment($request, $feature)), 404);
 
         $response = $next($request);
         $response->headers->set('Cache-Control', 'no-store, private');
@@ -28,17 +29,20 @@ class RequireLocalDevelopmentProfile
 
         $allowedRoute = match ($feature) {
             'staging.database_status' => $request->routeIs('staging.database-status'),
+            'staging.provision_accounts' => $request->routeIs('staging.provision-accounts'),
             'app.development_portal' => $request->routeIs('portal.csrf', 'portal.login', 'portal.logout', 'portal.session',
                 'portal.home', 'portal.onboarding', 'portal.onboarding.submit', 'portal.account.*')
                 && ! $request->routeIs('portal.account.password'),
             default => false,
         };
-        $token = config('app.staging_portal_gateway_token');
+        $provisioning = $feature === 'staging.provision_accounts';
+        $token = config($provisioning ? 'app.staging_portal_provision_token' : 'app.staging_portal_gateway_token');
+        $header = $provisioning ? 'X-CU-Staging-Provision' : 'X-CU-Staging-Gateway';
 
         return $allowedRoute
             && is_string($token)
             && strlen($token) >= 32
-            && hash_equals($token, (string) $request->header('X-CU-Staging-Gateway'));
+            && hash_equals($token, (string) $request->header($header));
     }
 
     private function allowsLocalDevelopment(Request $request, ?string $feature): bool
