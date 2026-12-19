@@ -61,9 +61,8 @@ final class LocalPortalAccounts
         $this->storeFixtures($password);
     }
 
-    public function provisionForStaging(): bool
+    public function provisionForStaging(#[\SensitiveParameter] mixed $password): bool
     {
-        $password = config('app.staging_portal_fixture_password');
         if (! app()->environment('staging') || ! is_string($password)
             || strlen($password) < 16 || strlen($password) > 72 || str_contains($password, "\0")) {
             return false;

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\RequireLocalDevelopmentProfile;
 use App\Services\Development\LocalPortalAccounts;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -23,9 +24,9 @@ Route::get('development-status.php', function () {
 })->name('staging.database-status')
     ->middleware([RequireLocalDevelopmentProfile::class.':staging.database_status', 'throttle:10,1,staging-database-status']);
 
-Route::post('development-seed.php', function (LocalPortalAccounts $accounts) {
-    if (! $accounts->provisionForStaging()) {
-        return response()->json(['code' => 'fixture_password_not_configured'], 503);
+Route::post('development-seed.php', function (Request $request, LocalPortalAccounts $accounts) {
+    if (! $request->isJson() || ! $accounts->provisionForStaging($request->json('password'))) {
+        return response()->json(['code' => 'invalid_fixture_password'], 422);
     }
 
     return response()->noContent();

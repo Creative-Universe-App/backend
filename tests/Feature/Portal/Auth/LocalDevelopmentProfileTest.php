@@ -18,21 +18,22 @@ class LocalDevelopmentProfileTest extends TestCase
         $token = str_repeat('a', 64);
         config([
             'app.staging_portal_gateway_token' => $token,
-            'app.staging_portal_fixture_password' => 'temporary-test-passphrase',
         ]);
 
         $url = 'https://staging.example.test/api/development-seed.php';
         $headers = ['X-CU-Staging-Gateway' => $token];
+        $payload = ['password' => 'temporary-test-passphrase'];
         $identities = DB::table('auth_identities')->where('provider', 'local');
 
-        $this->postJson($url, [], ['X-CU-Staging-Gateway' => str_repeat('b', 64)])->assertNotFound();
+        $this->postJson($url, $payload, ['X-CU-Staging-Gateway' => str_repeat('b', 64)])->assertNotFound();
+        $this->postJson($url, [], $headers)->assertStatus(422);
         $this->assertSame(0, $identities->count());
-        $this->postJson($url, [], $headers)->assertNoContent();
-        $this->postJson($url, [], $headers)->assertNoContent();
+        $this->postJson($url, $payload, $headers)->assertNoContent();
+        $this->postJson($url, $payload, $headers)->assertNoContent();
         $this->assertSame(5, $identities->count());
 
         $this->app->instance('env', 'production');
-        $this->postJson($url, [], $headers)->assertNotFound();
+        $this->postJson($url, $payload, $headers)->assertNotFound();
     }
 
     public function test_staging_database_status_requires_gateway_and_reports_migrations(): void
