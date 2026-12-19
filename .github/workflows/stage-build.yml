@@ -75,6 +75,13 @@ jobs:
           rclone="$ssh_dir/rclone"
           test "$("$rclone" lsf "$destination" --files-only --include '/.env')" = ".env"
 
+          # Initialize Laravel runtime directories without syncing their contents.
+          storage_dirs="$(find "$RUNNER_TEMP/stage/storage" -type d -printf '%P\n')"
+          while IFS= read -r directory; do
+            "$rclone" mkdir "$destination/storage/$directory"
+          done <<< "$storage_dirs"
+          "$rclone" mkdir "$destination/bootstrap/cache"
+
           # Sync application files only. Keep the server's environment and writable storage.
           cat > "$ssh_dir/filters" <<'EOF'
           - /public/storage
