@@ -10,6 +10,26 @@ use Tests\TestCase;
 
 class LocalDevelopmentProfileTest extends TestCase
 {
+    public function test_staging_gateway_only_allows_selected_portal_routes_over_https(): void
+    {
+        $this->app->instance('env', 'staging');
+        $token = str_repeat('a', 64);
+        config(['app.staging_portal_gateway_token' => $token]);
+
+        $base = 'https://staging.example.test/api/portal';
+        $headers = ['X-CU-Staging-Gateway' => $token];
+
+        $this->getJson("$base/csrf")->assertNotFound();
+        $this->getJson("$base/csrf", ['X-CU-Staging-Gateway' => 'incorrect'])->assertNotFound();
+        $this->getJson("$base/csrf", $headers)->assertNoContent()->assertCookie('XSRF-TOKEN');
+        $this->getJson("$base/session", $headers)->assertUnauthorized();
+        $this->getJson("$base/accounts", $headers)->assertNotFound();
+        $this->getJson('http://staging.example.test/api/portal/csrf', $headers)->assertNotFound();
+
+        $this->app->instance('env', 'production');
+        $this->getJson("$base/csrf", $headers)->assertNotFound();
+    }
+
     public function test_mysql_development_profile_only_allows_opted_in_loopback_portal_routes(): void
     {
         $this->app->instance('env', 'local');

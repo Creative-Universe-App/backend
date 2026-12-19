@@ -181,3 +181,22 @@ Di cPanel, checkout repo rilis di `/home/creativedoran/backend-release`. Gunakan
 - Pertahankan `/home/creativedoran/stage`. Jika checkout belum memiliki `.env`, deploy menautkannya ke `stage/.env` di server. Jangan commit kredensial. Untuk memakai data lama, tetapkan `LARAVEL_STORAGE_PATH=/home/creativedoran/stage/storage` di `.env` server sebelum aktivasi dan pastikan direktori itu dapat ditulis. Tanpa pengaturan ini Laravel menggunakan storage checkout.
 - `public_html/stage` mengarah ke `/home/creativedoran/backend-release/public`. Deploy hanya mengganti symlink lama ke `/home/creativedoran/stage/public` atau membuat tautan yang belum ada. Pastikan aturan domain utama meneruskan `/stage/up` ke Laravel staging dan verifikasi HTTP 200.
 - Untuk pemulihan awal, arahkan kembali symlink ke `/home/creativedoran/stage/public` jika instalasi lama masih lengkap. Untuk membatalkan pembaruan berikutnya, pulihkan revisi rilis yang sudah teruji lalu perbarui checkout.
+
+### Akses Portal melalui gateway staging
+
+Tambahkan `APP_ENV=staging`, `APP_DEBUG=false`, dan
+`CU_STAGING_PORTAL_GATEWAY_TOKEN` ke konfigurasi privat Laravel staging.
+Gunakan token acak, misalnya 64 karakter heksadesimal dari `openssl rand -hex 32`.
+Perbarui cache konfigurasi Laravel jika aktif. Pertahankan `APP_KEY` dan
+konfigurasi MySQL yang sudah digunakan server.
+
+Simpan token yang sama pada konfigurasi server gateway Next.js. Gateway harus
+mengirimkannya dalam header `X-CU-Staging-Gateway` dari server ke Laravel
+melalui HTTPS. Gateway mengambil header dari konfigurasi privatnya sendiri.
+Akses ini mencakup login, sesi, Home, onboarding, dan Account pribadi.
+Kredensial pengguna, otorisasi, dan CSRF tetap diperiksa oleh Laravel.
+
+Gunakan `SESSION_DRIVER=database`, `SESSION_PATH=/`, `SESSION_DOMAIN=null`,
+dan `SESSION_SECURE_COOKIE=true` untuk sesi pada origin preview HTTPS.
+Verifikasi `GET /stage/api/portal/csrf` merespons `404` tanpa token dan
+`204` dengan token. Uji login, reload Account, dan logout melalui frontend.
