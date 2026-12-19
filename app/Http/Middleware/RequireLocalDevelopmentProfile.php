@@ -35,14 +35,12 @@ class RequireLocalDevelopmentProfile
                 && ! $request->routeIs('portal.account.password'),
             default => false,
         };
-        $provisioning = $feature === 'staging.provision_accounts';
-        $token = config($provisioning ? 'app.staging_portal_provision_token' : 'app.staging_portal_gateway_token');
-        $header = $provisioning ? 'X-CU-Staging-Provision' : 'X-CU-Staging-Gateway';
+        $token = config('app.staging_portal_gateway_token');
 
         return $allowedRoute
             && is_string($token)
             && strlen($token) >= 32
-            && hash_equals($token, (string) $request->header($header));
+            && hash_equals($token, (string) $request->header('X-CU-Staging-Gateway'));
     }
 
     private function allowsLocalDevelopment(Request $request, ?string $feature): bool
