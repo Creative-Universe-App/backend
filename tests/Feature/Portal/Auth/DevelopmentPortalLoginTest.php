@@ -3,6 +3,7 @@
 namespace Tests\Feature\Portal\Auth;
 
 use App\Services\Development\DevelopmentProfile;
+use App\Services\Development\StagingDatabaseSession;
 use App\Services\Portal\DeviceSessionRegistry;
 use Database\Seeders\DevAccountSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -72,6 +73,30 @@ class DevelopmentPortalLoginTest extends TestCase
         $this->assertMatchesRegularExpression('/portal_lookup_db;dur=\d+\.\d/', $timings);
         $this->assertMatchesRegularExpression('/portal_reservation_db;dur=\d+\.\d/', $timings);
         $this->assertMatchesRegularExpression('/portal_open_db;dur=\d+\.\d/', $timings);
+    }
+
+    public function test_staging_session_writes_skip_the_duplicate_read_and_do_not_restore_deleted_sessions(): void
+    {
+        $connection = DB::connection();
+        $session = new StagingDatabaseSession($connection, 'sessions', 120);
+        $sessionId = 'new-session-fixture';
+        $this->assertSame('', $session->read($sessionId));
+
+        $connection->flushQueryLog();
+        $connection->enableQueryLog();
+        try {
+            $this->assertTrue($session->write($sessionId, 'new-value'));
+            $this->assertCount(1, $connection->getQueryLog());
+        } finally {
+            $connection->disableQueryLog();
+            $connection->flushQueryLog();
+        }
+
+        $concurrent = new StagingDatabaseSession($connection, 'sessions', 120);
+        $this->assertSame('new-value', $concurrent->read($sessionId));
+        $concurrent->destroy($sessionId);
+        $this->assertTrue($session->write($sessionId, 'late-value'));
+        $this->assertDatabaseMissing('sessions', ['id' => $sessionId]);
     }
 
     public function test_fixture_cannot_reserve_a_device_with_a_stale_credential(): void

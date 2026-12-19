@@ -208,6 +208,9 @@ menunjukkan waktu kueri pada koneksi database default. Bandingkan kedua metrik
 dengan waktu upstream gateway dan waktu browser untuk melokalisasi jeda.
 POST login juga memisahkan waktu kueri untuk pencarian akun, reservasi perangkat,
 dan pembukaan sesi di controller.
+Di staging, `portal_connect` mengukur pembukaan dan konfigurasi koneksi PDO.
+`portal_session_read`, `portal_session_write`, dan `portal_session_gc` mengukur
+operasi penyimpanan sesi. Durasi operasi ini dapat mencakup pembukaan koneksi.
 
 `GET /stage/api/development-status.php` memakai token gateway yang sama dan
 hanya tersedia pada profil staging melalui HTTPS. Endpoint memanggil
