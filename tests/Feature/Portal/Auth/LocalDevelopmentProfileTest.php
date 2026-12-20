@@ -12,6 +12,23 @@ use Tests\TestCase;
 
 class LocalDevelopmentProfileTest extends TestCase
 {
+    public function test_staging_gateway_can_apply_pending_migrations(): void
+    {
+        $this->app->instance('env', 'staging');
+        $token = str_repeat('a', 64);
+        config(['app.staging_portal_gateway_token' => $token]);
+
+        $url = 'https://staging.example.test/api/development-migrate.php';
+        $headers = ['X-CU-Staging-Gateway' => $token];
+
+        $this->postJson($url)->assertNotFound();
+        $this->postJson($url, [], $headers)->assertNoContent();
+        $this->assertTrue(DB::getSchemaBuilder()->hasColumn('notification_recipients', 'dismissed_at'));
+
+        $this->app->instance('env', 'production');
+        $this->postJson($url, [], $headers)->assertNotFound();
+    }
+
     public function test_staging_account_provisioning_requires_the_gateway_token_and_is_repeatable(): void
     {
         $this->artisan('migrate')->assertSuccessful();

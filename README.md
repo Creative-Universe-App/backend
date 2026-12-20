@@ -226,6 +226,11 @@ hanya tersedia pada profil staging melalui HTTPS. Endpoint memanggil
 `migrate:status` untuk melaporkan apakah ada migrasi tertunda dan mengembalikan
 jumlah identitas login lokal jika tabelnya tersedia.
 
+`POST /stage/api/development-migrate.php` runs pending migrations on HTTPS
+staging with the gateway token. It takes no command arguments from the request.
+Check the diagnostic endpoint for `up_to_date` after a `204` response.
+A concurrent migration returns `409`.
+
 `POST /stage/api/development-seed.php` menjalankan provisioning lima akun
 sintetis Portal (`root`, `user`, `creative`, `manager`, `spv`) melalui HTTPS.
 Gunakan `CU_STAGING_PORTAL_GATEWAY_TOKEN` yang sudah digunakan Portal dan
