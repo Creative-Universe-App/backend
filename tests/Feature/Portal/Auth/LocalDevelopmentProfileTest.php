@@ -95,6 +95,9 @@ class LocalDevelopmentProfileTest extends TestCase
         $this->getJson("$base/session", $headers)->assertUnauthorized();
         $this->getJson("$base/notifications")->assertNotFound();
         $this->getJson("$base/notifications", $headers)->assertUnauthorized();
+        $this->getJson("$base/messages/conversations")->assertNotFound();
+        $this->getJson("$base/messages/conversations", $headers)->assertUnauthorized();
+        $this->getJson("$base/messages/conversations/1/media", $headers)->assertNotFound();
         $this->postJson("$base/notifications/1/dismiss", [], $headers)->assertStatus(419);
 
         $this->getJson("$base/accounts", $headers)->assertNotFound();
