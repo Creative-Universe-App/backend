@@ -221,6 +221,12 @@ Di staging, `portal_connect` mengukur pembukaan dan konfigurasi koneksi PDO.
 `portal_session_read`, `portal_session_write`, dan `portal_session_gc` mengukur
 operasi penyimpanan sesi. Durasi operasi ini dapat mencakup pembukaan koneksi.
 
+Route produk frontend `/odcs` memakai gateway staging yang sama. Gateway
+mengizinkan daftar dan detail request Design serta daftar, detail, pembuatan
+dan penyuntingan draft Design pada `/api/portal/odcs/design/`. Laravel tetap
+memeriksa sesi, kepemilikan draft, hak akses request dan CSRF untuk mutasi.
+Submit dan aksi review Design berada di luar izin staging ini.
+
 `GET /stage/api/development-status.php` memakai token gateway yang sama dan
 hanya tersedia pada profil staging melalui HTTPS. Endpoint memanggil
 `migrate:status` untuk melaporkan apakah ada migrasi tertunda dan mengembalikan

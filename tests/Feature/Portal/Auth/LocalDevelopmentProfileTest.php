@@ -100,6 +100,12 @@ class LocalDevelopmentProfileTest extends TestCase
         $this->getJson("$base/messages/conversations/1/media", $headers)->assertNotFound();
         $this->postJson("$base/notifications/1/dismiss", [], $headers)->assertStatus(419);
 
+        $this->getJson("$base/odcs/design/drafts")->assertNotFound();
+        $this->getJson("$base/odcs/design/drafts", $headers)->assertUnauthorized();
+        $this->getJson("$base/odcs/design/requests", $headers)->assertUnauthorized();
+        $this->postJson("$base/odcs/design/drafts", [], $headers)->assertStatus(419);
+        $this->postJson("$base/odcs/design/drafts/1/submit", [], $headers)->assertNotFound();
+
         $this->getJson("$base/accounts", $headers)->assertNotFound();
         $this->getJson('http://staging.example.test/api/portal/csrf', $headers)->assertNotFound();
 
